@@ -1,5 +1,11 @@
 export type ToolMode = 'brush' | 'rect' | 'erase' | 'pan';
 
+/**
+ * Canvas interaction mode: manual mask painting or region recognition
+ * (auto-detected regions used to enhance the existing mask).
+ */
+export type EditMode = 'paint' | 'region';
+
 export type OutputFormat = 'image/png' | 'image/jpeg' | 'image/webp';
 
 export interface ImageSource {

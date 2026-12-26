@@ -4,19 +4,27 @@ import { useEventListener, useResizeObserver } from '@vueuse/core';
 import Slider from '@/components/ui/Slider.vue';
 import { t } from '@/lib/i18n';
 import { hasMaskContent } from '@/lib/mask';
-import type { ToolMode } from '@/lib/types';
+import { DEFAULT_REGION_TOLERANCE, floodFillRegion } from '@/lib/region';
+import type { EditMode, ToolMode } from '@/lib/types';
 
 const MAX_HISTORY = 40;
 const MIN_ZOOM = 0.02;
 const MAX_ZOOM = 32;
 
-const props = defineProps<{
-  image: ImageBitmap | null;
-  tool: ToolMode;
-  brushSize: number;
-  maskVisible: boolean;
-  busy?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    image: ImageBitmap | null;
+    tool: ToolMode;
+    brushSize: number;
+    maskVisible: boolean;
+    /** Interaction mode; 'region' detects image regions by click to enhance the mask. */
+    mode?: EditMode;
+    /** Color tolerance (Euclidean RGB distance) for region recognition. */
+    regionTolerance?: number;
+    busy?: boolean;
+  }>(),
+  { mode: 'paint', regionTolerance: DEFAULT_REGION_TOLERANCE },
+);
 
 const emit = defineEmits<{
   'mask-change': [value: boolean];
@@ -47,7 +55,7 @@ const brushMenu = ref<{ x: number; y: number } | null>(null);
 let cursor: { x: number; y: number } | null = null;
 let rafId = 0;
 
-type Interaction = 'idle' | 'paint' | 'pan' | 'pinch';
+type Interaction = 'idle' | 'paint' | 'pan' | 'pinch' | 'region';
 let interaction: Interaction = 'idle';
 let activePointer: number | null = null;
 let panStart = { x: 0, y: 0, panX: 0, panY: 0 };
@@ -60,10 +68,21 @@ let strokeDirty = false;
 let restoreToken = 0;
 let longPressTimer = 0;
 let longPressPoint: { x: number; y: number } | null = null;
+// Pending region-mode click: screen anchor for drag detection and the image
+// point the recognition would run from.
+let regionStart: { x: number; y: number } | null = null;
+let regionPoint: { x: number; y: number } | null = null;
+// Full-resolution pixel cache of the current image, built lazily on first click.
+let regionSource: ImageData | null = null;
+let regionSourceFor: ImageBitmap | null = null;
 
 const wrapperClass = computed(() => [
   'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
-  props.tool === 'rect' ? 'cursor-crosshair' : props.tool === 'pan' ? 'cursor-grab' : 'cursor-none',
+  props.tool === 'pan'
+    ? 'cursor-grab'
+    : props.mode === 'region' || props.tool === 'rect'
+      ? 'cursor-crosshair'
+      : 'cursor-none',
 ]);
 
 function clamp(value: number, min: number, max: number) {
@@ -160,6 +179,7 @@ function render() {
   }
 
   const showBrushRing =
+    props.mode === 'paint' &&
     !props.busy &&
     cursor &&
     (props.tool === 'brush' || props.tool === 'erase') &&
@@ -228,6 +248,8 @@ function startPinch() {
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
+  regionStart = null;
+  regionPoint = null;
   pinchStart = {
     dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
     midX: (a.x + b.x) / 2 - offsetX,
@@ -390,6 +412,8 @@ function clearMask() {
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
+  regionStart = null;
+  regionPoint = null;
   strokeDirty = false;
   clearMaskInternal();
   history.value = [];
@@ -501,6 +525,65 @@ function fillRectMask(start: { x: number; y: number }, end: { x: number; y: numb
   strokeDirty = true;
 }
 
+/** Rasterize the current image once and reuse the pixels for repeated clicks. */
+function ensureRegionSource(): ImageData | null {
+  const img = props.image;
+  if (!img) return null;
+  if (regionSourceFor === img && regionSource) return regionSource;
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(img, 0, 0);
+  regionSource = context.getImageData(0, 0, img.width, img.height);
+  regionSourceFor = img;
+  return regionSource;
+}
+
+/** Flood-fill from a clicked point and union the detected region into the mask. */
+async function detectRegion(point: { x: number; y: number }) {
+  if (!maskCtx || !tintCtx) return;
+  const source = ensureRegionSource();
+  if (!source) return;
+
+  const seedX = clamp(Math.floor(point.x), 0, source.width - 1);
+  const seedY = clamp(Math.floor(point.y), 0, source.height - 1);
+  const result = floodFillRegion(source, seedX, seedY, props.regionTolerance);
+  if (!result) return;
+
+  // White pixels for the mask, red for the tint overlay; both are drawn with
+  // drawImage so the region unions with the existing mask instead of replacing it.
+  const { mask } = result;
+  const maskData = new ImageData(source.width, source.height);
+  const tintData = new ImageData(source.width, source.height);
+  for (let i = 0; i < mask.length; i += 1) {
+    if (mask[i] === 0) continue;
+    const offset = i * 4;
+    maskData.data[offset] = 255;
+    maskData.data[offset + 1] = 255;
+    maskData.data[offset + 2] = 255;
+    maskData.data[offset + 3] = 255;
+    tintData.data[offset] = 239;
+    tintData.data[offset + 1] = 68;
+    tintData.data[offset + 2] = 68;
+    tintData.data[offset + 3] = 255;
+  }
+
+  const regionCanvas = document.createElement('canvas');
+  regionCanvas.width = source.width;
+  regionCanvas.height = source.height;
+  const regionCtx = regionCanvas.getContext('2d');
+  if (!regionCtx) return;
+
+  regionCtx.putImageData(maskData, 0, 0);
+  maskCtx.drawImage(regionCanvas, 0, 0);
+  regionCtx.putImageData(tintData, 0, 0);
+  tintCtx.drawImage(regionCanvas, 0, 0);
+
+  await commitStroke();
+}
+
 function onPointerDown(event: PointerEvent) {
   if (event.button === 0) brushMenu.value = null;
   const canvas = canvasRef.value;
@@ -527,6 +610,17 @@ function onPointerDown(event: PointerEvent) {
 
   canvas.setPointerCapture(event.pointerId);
   activePointer = event.pointerId;
+
+  // Region mode turns a plain click into flood-fill recognition; a drag past a
+  // few pixels (converted in onPointerMove) still pans. The mask is never erased.
+  if (!wantPan && props.mode === 'region') {
+    const raw = toImagePoint(event.clientX, event.clientY);
+    if (!raw) return;
+    interaction = 'region';
+    regionStart = { x: event.clientX, y: event.clientY };
+    regionPoint = clampToImage(raw);
+    return;
+  }
 
   if (wantPan) {
     interaction = 'pan';
@@ -587,6 +681,17 @@ function onPointerMove(event: PointerEvent) {
   const raw = toImagePoint(event.clientX, event.clientY);
   emitView();
 
+  // A region-mode drag past a few pixels becomes a pan; a still click detects.
+  if (interaction === 'region' && regionStart) {
+    if (Math.hypot(event.clientX - regionStart.x, event.clientY - regionStart.y) > 6) {
+      interaction = 'pan';
+      isPanning.value = true;
+      panStart = { x: regionStart.x, y: regionStart.y, panX: panX.value, panY: panY.value };
+      regionStart = null;
+      regionPoint = null;
+    }
+  }
+
   if (interaction === 'pan') {
     panX.value = panStart.panX + (event.clientX - panStart.x);
     panY.value = panStart.panY + (event.clientY - panStart.y);
@@ -643,6 +748,14 @@ function finishInteraction(event?: PointerEvent) {
       strokeDirty = false;
       void commitStroke();
     }
+  }
+
+  if (interaction === 'region') {
+    regionStart = null;
+    const point = regionPoint;
+    regionPoint = null;
+    // Only a still click recognizes; drags were already converted to pans.
+    if (point && event?.type === 'pointerup') void detectRegion(point);
   }
 
   interaction = 'idle';
@@ -704,6 +817,7 @@ function openBrushMenuAt(clientX: number, clientY: number) {
 function onContextMenu(event: MouseEvent) {
   event.preventDefault();
   if (!props.image || props.busy) return;
+  if (props.mode === 'region') return;
   if (props.tool !== 'brush' && props.tool !== 'erase') return;
   // A touch long-press opens the menu from onLongPress after reverting the stroke.
   if (interaction === 'paint') return;
@@ -738,6 +852,8 @@ function setupMask(image: ImageBitmap | null, fit = true) {
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
+  regionStart = null;
+  regionPoint = null;
   strokeDirty = false;
   isPanning.value = false;
 
@@ -800,6 +916,14 @@ watch(
   () => props.tool,
   (tool) => {
     if (tool !== 'brush' && tool !== 'erase') brushMenu.value = null;
+  },
+);
+
+watch(
+  () => props.mode,
+  (mode) => {
+    // Mode switches never touch the mask; only the pending brush menu is dropped.
+    if (mode === 'region') brushMenu.value = null;
   },
 );
 

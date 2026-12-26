@@ -12,6 +12,8 @@ const props = defineProps<{
   canUndo?: boolean;
   canRedo?: boolean;
   disabled?: boolean;
+  /** True while the editor is in region mode: painting tools are suspended. */
+  paintDisabled?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -35,7 +37,12 @@ const itemClass =
 const activeClass =
   'bg-primary/15 text-primary shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--primary)_38%,transparent)] hover:bg-primary/20 hover:text-primary';
 
+function isDisabled(value: ToolMode) {
+  return Boolean(props.disabled || (props.paintDisabled && value !== 'pan'));
+}
+
 function onSelect(value: ToolMode) {
+  if (isDisabled(value)) return;
   emit('update:tool', value);
 }
 </script>
@@ -49,7 +56,7 @@ function onSelect(value: ToolMode) {
         type="button"
         :aria-pressed="props.tool === item.value"
         :aria-label="item.label"
-        :disabled="props.disabled"
+        :disabled="isDisabled(item.value)"
         :class="cn(itemClass, props.tool === item.value && activeClass)"
         @click="onSelect(item.value)"
       >

@@ -23,6 +23,7 @@ import {
 } from '@lucide/vue';
 import AppHeader from '@/components/AppHeader.vue';
 import EmptyState from '@/components/editor/EmptyState.vue';
+import ModeToggle from '@/components/editor/ModeToggle.vue';
 import SidePanel from '@/components/editor/SidePanel.vue';
 import ToolRail from '@/components/editor/ToolRail.vue';
 import CanvasStage from '@/components/editor/CanvasStage.vue';
@@ -50,8 +51,9 @@ import {
 import { Inpainter, detectThreads, type InferenceProvider } from '@/lib/inpainter';
 import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
+import { DEFAULT_REGION_TOLERANCE } from '@/lib/region';
 import { initTheme } from '@/lib/theme';
-import type { ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
+import type { EditMode, ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
 import { isDesktopApp } from '@/lib/update-check';
 
 interface Props {
@@ -122,6 +124,11 @@ const someSelected = computed(() => selectedCount.value > 0 && !allSelected.valu
 const downloadableSelectedCount = computed(() => selectedItems.value.filter((item) => item.result).length);
 
 const tool = ref<ToolMode>('brush');
+// Canvas interaction mode: manual painting vs. region recognition (mask enhancement).
+// Switching modes never touches the mask.
+const editMode = ref<EditMode>('paint');
+// Color similarity range for region recognition clicks (Euclidean RGB distance).
+const regionTolerance = ref(DEFAULT_REGION_TOLERANCE);
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
 const brushSize = ref(window.matchMedia('(max-width: 1023.98px)').matches ? 100 : 40);
 const featherPx = ref(0);
@@ -625,6 +632,12 @@ function onViewChange(state: { zoom: number }) {
 function onMaskChange(value: boolean) {
   const item = activeItem.value;
   if (item) item.hasMask = value;
+}
+
+function onEditModeChange(value: EditMode) {
+  if (editMode.value === value) return;
+  editMode.value = value;
+  if (value === 'region') showToast(t('toastRegionMode'), 'info');
 }
 
 function clearMask() {
@@ -1204,6 +1217,7 @@ onBeforeUnmount(() => {
           :can-undo="canUndo"
           :can-redo="canRedo"
           :disabled="processing"
+          :paint-disabled="editMode === 'region'"
           @update:tool="tool = $event"
           @clear="clearMask"
           @undo="handleUndo"
@@ -1223,6 +1237,8 @@ onBeforeUnmount(() => {
           v-model:brush-size="brushSize"
           :image="displayImage"
           :mask-visible="true"
+          :mode="editMode"
+          :region-tolerance="regionTolerance"
           :busy="processing"
           @mask-change="onMaskChange"
           @history-change="onHistoryChange"
@@ -1233,6 +1249,16 @@ onBeforeUnmount(() => {
         <div v-else class="flex h-full items-center justify-center">
           <LoaderCircle class="size-6 animate-spin text-primary" />
         </div>
+
+        <!-- Edit-mode toggle (paint / region recognition) sits in the top-left corner
+             of the image area, clear of the left tool rail and the top-right switcher. -->
+        <ModeToggle
+          v-if="source && displayImage"
+          class="absolute top-3 left-3 z-10"
+          :model-value="editMode"
+          :disabled="processing"
+          @update:model-value="onEditModeChange"
+        />
 
         <div
           v-if="source && items.length > 1"
@@ -1570,6 +1596,8 @@ onBeforeUnmount(() => {
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
           v-model:quality="quality"
+          v-model:region-tolerance="regionTolerance"
+          :region-mode="editMode === 'region'"
           :selected-model="selectedModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"
@@ -1604,6 +1632,8 @@ onBeforeUnmount(() => {
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
           v-model:quality="quality"
+          v-model:region-tolerance="regionTolerance"
+          :region-mode="editMode === 'region'"
           :selected-model="selectedModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"

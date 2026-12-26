@@ -68,25 +68,4 @@ export const MODEL_GROUPS: ModelGroupDescriptor[] = [
       },
     ],
   },
-  {
-    id: 'deepfillv2',
-    label: 'DeepFill v2',
-    models: [
-      {
-        id: 'deepfillv2-512',
-        label: 'DeepFill v2 512',
-        name: 'deepfillv2_places2_512.onnx',
-        inputSize: 512,
-        expectedBytes: 17_348_318,
-        // Gated-convolution inpainting (Places2): intact f32 RGB in [0,1] plus a
-        // mask channel (1 = repaint); output is composited in [0, 1].
-        input: 'image-mask-f32',
-        descKey: 'modelDescDeepfill',
-        sources: 'https://huggingface.co/Libroka/deepfillv2/resolve/main/deepfillv2_places2_512.onnx',
-        mirrors: [
-          'https://www.modelscope.cn/models/Rokaa111/deepfillv2/resolve/master/deepfillv2_places2_512.onnx',
-        ],
-      },
-    ],
-  },
 ];

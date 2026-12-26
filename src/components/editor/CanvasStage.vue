@@ -729,7 +729,7 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.key === 'Escape') brushMenu.value = null;
 }
 
-function setupMask(image: ImageBitmap | null) {
+function setupMask(image: ImageBitmap | null, fit = true) {
   restoreToken += 1;
   interaction = 'idle';
   activePointer = null;
@@ -771,10 +771,14 @@ function setupMask(image: ImageBitmap | null) {
   emit('mask-change', false);
   emitHistory();
 
-  requestAnimationFrame(() => {
-    fitView();
+  if (fit) {
+    requestAnimationFrame(() => {
+      fitView();
+      scheduleRender();
+    });
+  } else {
     scheduleRender();
-  });
+  }
 }
 
 watch(
@@ -782,7 +786,13 @@ watch(
   (image, previous) => {
     if (image === previous) return;
     brushMenu.value = null;
-    setupMask(image);
+    // Same-size swaps (undo/redo of inpaint results) keep the current zoom and pan.
+    const sameSize =
+      image !== null &&
+      previous !== null &&
+      image.width === previous.width &&
+      image.height === previous.height;
+    setupMask(image, !sameSize);
   },
 );
 

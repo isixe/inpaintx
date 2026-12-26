@@ -12,7 +12,7 @@
 
 ## Introduction
 
-PaintX is a browser-based watermark removal and image inpainting tool powered by `onnxruntime-web` and multiple ONNX inpainting models (MI-GAN, LaMa, DeepFill v2). All inference runs locally in your browser: there is no backend, and your images are never uploaded.
+PaintX is a browser-based watermark removal and image inpainting tool powered by `onnxruntime-web` and multiple ONNX inpainting models (MI-GAN, LaMa). All inference runs locally in your browser: there is no backend, and your images are never uploaded.
 
 ## Features
 
@@ -22,7 +22,7 @@ PaintX is a browser-based watermark removal and image inpainting tool powered by
 - **Configurable concurrency** — batch parallelism is adjustable in settings (default 3, up to CPU cores − 1)
 - **Undo / redo** — mask strokes and repaired results are both reversible
 - **Image management** — thumbnails, image switcher, list view with batch select / download / delete, desktop navigation, and clear-all
-- **Multiple models** — MI-GAN, LaMa 512 (INT8 / FP16), LaMa Dynamic, and DeepFill v2, grouped by family in collapsible pickers
+- **Multiple models** — MI-GAN and LaMa 512 (INT8 / FP16 / Dynamic), grouped by family in collapsible pickers
 - **Model management** — download, cache, reload, delete, and set the default model from the settings page
 - **Model mirroring** — Hugging Face primary sources with ModelScope mirrors, cached in IndexedDB for offline reuse
 - **Homepage redesign** — responsive landing layout with background art and feature highlights
@@ -32,17 +32,17 @@ PaintX is a browser-based watermark removal and image inpainting tool powered by
 
 ## Tech stack
 
-| Layer     | Tech                                                           |
-| --------- | -------------------------------------------------------------- |
-| Frontend  | Astro 7, Vue 3, TypeScript, Tailwind CSS v4                    |
-| UI        | shadcn-vue, reka-ui, Lucide icons                              |
-| Inference | ONNX Runtime Web, MI-GAN / LaMa / DeepFill v2 ONNX, Web Worker |
-| i18n      | vue-i18n (zh / en)                                             |
-| Desktop   | Electron                                                       |
+| Layer     | Tech                                             |
+| --------- | ------------------------------------------------ |
+| Frontend  | Astro 7, Vue 3, TypeScript, Tailwind CSS v4      |
+| UI        | shadcn-vue, reka-ui, Lucide icons                |
+| Inference | ONNX Runtime Web, MI-GAN / LaMa ONNX, Web Worker |
+| i18n      | vue-i18n (zh / en)                               |
+| Desktop   | Electron                                         |
 
 ## Available models
 
-Models are organized into families (MI-GAN, LaMa, DeepFill v2). Each declares a primary Hugging Face source plus ModelScope mirrors; sources are probed for reachability before download and cached in IndexedDB.
+Models are organized into families (MI-GAN, LaMa). Each declares a primary Hugging Face source plus ModelScope mirrors; sources are probed for reachability before download and cached in IndexedDB.
 
 | Model               | Input size | Size     | Notes                                        |
 | ------------------- | ---------: | -------- | -------------------------------------------- |
@@ -50,7 +50,6 @@ Models are organized into families (MI-GAN, LaMa, DeepFill v2). Each declares a 
 | LaMa 512 · INT8     |        512 | ≈ 59 MB  | Fast, recommended for everyday use           |
 | LaMa 512 · FP16     |        512 | ≈ 102 MB | Higher accuracy, larger download             |
 | LaMa Dynamic · FP16 |        512 | ≈ 98 MB  | Dynamic-resolution LaMa, richer details      |
-| DeepFill v2 512     |        512 | ≈ 17 MB  | Gated-convolution inpainting for large marks |
 
 ## Getting started
 

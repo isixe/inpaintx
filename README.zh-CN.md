@@ -12,7 +12,7 @@
 
 ## 介绍
 
-PaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、LaMa、DeepFill v2）的浏览器端水印擦除 / 图像修复工具。所有推理都在本地浏览器内完成：没有后端，图片也不会被上传。
+PaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、LaMa）的浏览器端水印擦除 / 图像修复工具。所有推理都在本地浏览器内完成：没有后端，图片也不会被上传。
 
 ## 功能特性
 
@@ -22,7 +22,7 @@ PaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、
 - **可配置并发** — 批量并行数可在设置中调整（默认 3，最大为 CPU 核心数 − 1）
 - **撤销 / 重做** — 蒙版笔迹与修复结果都支持历史回退
 - **图片管理** — 缩略图、图片切换、列表视图批量选择 / 下载 / 删除、桌面端导航与一键清空
-- **多种模型** — MI-GAN、LaMa 512（INT8 / FP16）、LaMa Dynamic、DeepFill v2，选择器按系列分组并可折叠
+- **多种模型** — MI-GAN、LaMa 512（INT8 / FP16 / Dynamic），选择器按系列分组并可折叠
 - **模型管理** — 在设置页下载、缓存、重新加载、删除与设为默认模型
 - **模型镜像** — Hugging Face 主源配合 ModelScope 镜像，下载前探测可达性，并缓存到 IndexedDB 以便离线复用
 - **首页改版** — 全新响应式落地页，包含背景装饰与特性说明
@@ -32,25 +32,24 @@ PaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、
 
 ## 技术栈
 
-| 层级   | 技术                                                           |
-| ------ | -------------------------------------------------------------- |
-| 前端   | Astro 7、Vue 3、TypeScript、Tailwind CSS v4                    |
-| UI     | shadcn-vue、reka-ui、Lucide 图标                               |
-| 推理   | ONNX Runtime Web、MI-GAN / LaMa / DeepFill v2 ONNX、Web Worker |
-| 国际化 | vue-i18n（中文 / 英文）                                        |
-| 桌面端 | Electron                                                       |
+| 层级   | 技术                                             |
+| ------ | ------------------------------------------------ |
+| 前端   | Astro 7、Vue 3、TypeScript、Tailwind CSS v4      |
+| UI     | shadcn-vue、reka-ui、Lucide 图标                 |
+| 推理   | ONNX Runtime Web、MI-GAN / LaMa ONNX、Web Worker |
+| 国际化 | vue-i18n（中文 / 英文）                          |
+| 桌面端 | Electron                                         |
 
 ## 可用模型
 
-模型按系列（MI-GAN、LaMa、DeepFill v2）分组。每个模型配置 Hugging Face 主源与 ModelScope 镜像；下载前会探测各下载源可达性，并缓存在 IndexedDB 中以便离线使用。
+模型按系列（MI-GAN、LaMa）分组。每个模型配置 Hugging Face 主源与 ModelScope 镜像；下载前会探测各下载源可达性，并缓存在 IndexedDB 中以便离线使用。
 
-| 模型                | 输入尺寸 | 大小      | 说明                           |
-| ------------------- | -------: | --------- | ------------------------------ |
-| MI-GAN 512          |      512 | 约 28 MB  | 默认，体积最小、速度最快       |
-| LaMa 512 · INT8     |      512 | 约 59 MB  | 速度快，适合日常使用           |
-| LaMa 512 · FP16     |      512 | 约 102 MB | 精度更高，下载体积更大         |
-| LaMa Dynamic · FP16 |      512 | 约 98 MB  | 动态分辨率 LaMa，细节更完整    |
-| DeepFill v2 512     |      512 | 约 17 MB  | 门控卷积修复，适合填补较大水印 |
+| 模型                | 输入尺寸 | 大小      | 说明                        |
+| ------------------- | -------: | --------- | --------------------------- |
+| MI-GAN 512          |      512 | 约 28 MB  | 默认，体积最小、速度最快    |
+| LaMa 512 · INT8     |      512 | 约 59 MB  | 速度快，适合日常使用        |
+| LaMa 512 · FP16     |      512 | 约 102 MB | 精度更高，下载体积更大      |
+| LaMa Dynamic · FP16 |      512 | 约 98 MB  | 动态分辨率 LaMa，细节更完整 |
 
 ## 快速开始
 

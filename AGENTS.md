@@ -1,11 +1,11 @@
 # PROJECT KNOWLEDGE BASE
 
-**Generated:** 2026-12-25
+**Generated:** 2026-12-26
 **Branch:** main
 
 ## OVERVIEW
 
-Client-side image watermark removal / inpainting app (brand: PaintX). Browser version uses an Astro 7 static shell + Vue 3 islands; an Electron shell wraps the same UI for desktop packages. Inference runs in-browser with onnxruntime-web (WebGPU when available, WASM fallback) and ONNX inpainting models (MI-GAN, LaMa, DeepFill v2) inside a Web Worker. There is no backend and images are not uploaded.
+Client-side image watermark removal / inpainting app (brand: PaintX). Browser version uses an Astro 7 static shell + Vue 3 islands; an Electron shell wraps the same UI for desktop packages. Inference runs in-browser with onnxruntime-web (WebGPU when available, WASM fallback) and ONNX inpainting models (MI-GAN, LaMa) inside a Web Worker. There is no backend and images are not uploaded.
 
 ## STRUCTURE
 
@@ -15,14 +15,14 @@ paintx/
 │   ├── components/
 │   │   ├── editor/    # Editor UI: EditorApp, CanvasStage, SidePanel, ToolRail, EmptyState
 │   │   │              # (CompareDialog is legacy/unused after compare-axis removal)
-│   │   ├── settings/  # SettingsPage.vue: general, models, performance, appearance, cache, about
+│   │   ├── settings/  # SettingsPage.vue: general (desktop-only), model, performance, appearance, cache, about
 │   │   ├── download/  # DownloadPage.vue: desktop release list with platform detection
 │   │   ├── update/    # UpdateNotice.vue: desktop update notification
 │   │   ├── AppShell.vue / AppHeader.vue  # Persistent view switcher and shared header
 │   │   └── ui/        # shadcn-vue components (Button, Select, Slider, Switch, Dialog, ...)
 │   ├── config/        # Model registry data: families, sources, mirrors, sizes
 │   ├── layouts/       # Astro layout
-│   ├── lib/           # App logic: inference, pipeline, mask, image, concurrency, theme, i18n, model, update-check
+│   ├── lib/           # App logic: inference, pipeline, mask, image, concurrency, acceleration, model, changelog, error-log, theme, i18n, update-check
 │   ├── locales/       # zh/en UI messages (messages.ts)
 │   ├── pages/         # Astro routes: / (editor), /settings, /download
 │   ├── styles/        # Tailwind v4 CSS-first theme tokens (global.css)
@@ -45,35 +45,35 @@ paintx/
 - Batch inpainting runs items in parallel with a worker pool; batch concurrency is configurable in settings (`src/lib/concurrency.ts`, default 3, max CPU cores - 1)
 - Result history: undo/redo covers both mask strokes and repaired image results
 - Desktop image navigation and responsive/mobile switcher layout
-- Model library grouped by family (MI-GAN 512 default, LaMa 512 INT8/FP16, LaMa Dynamic FP16, DeepFill v2 512) with collapsible model pickers and settings sections
+- Model library grouped by family (MI-GAN 512 default, LaMa 512 INT8/FP16, LaMa Dynamic FP16) with collapsible model pickers and settings sections
 - Model loading: IndexedDB cache → Hugging Face primary + ModelScope mirrors; source reachability is probed before download; settings manages downloads/cache/default model
-- Desktop update flow: startup check, in-app update notice, manual check on settings, and a download page listing GitHub Releases with platform detection
+- Desktop update flow: startup check, in-app update notice, manual check in the desktop-only settings "general" section, update info + release link in About; the /download page lists GitHub Releases with platform detection and its settings entry link is hidden on desktop
 - Unified header actions: circular icon buttons on mobile, pill buttons on desktop, back button first; settings nav tabs use smaller typography
 
 ## WHERE TO LOOK
 
-| Task               | Location                                                           | Notes                                                                                       |
-| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| Editor app         | `src/components/editor/EditorApp.vue`                              | Batch state, workers pool, processing, undo/redo, switcher/list, export                     |
-| Home empty state   | `src/components/editor/EmptyState.vue`                             | Responsive hero, upload zone, feature highlights                                            |
-| Canvas & mask      | `src/components/editor/CanvasStage.vue`                            | Brush/rect painting, pan/zoom, mask history, overlay render                                 |
-| Side panel         | `src/components/editor/SidePanel.vue`                              | Actions, model selection, concurrency/GPU, feather, export                                  |
-| Settings           | `src/components/settings/SettingsPage.vue`                         | General top section, tabs, model downloads, cache, theme/language, about                    |
-| Download page      | `src/components/download/DownloadPage.vue`, `src/lib/changelog.ts` | GitHub release assets, platform detection, locale-aware changelog from local `CHANGELOG.md` |
-| Shared header      | `src/components/AppHeader.vue`                                     | Brand, theme/language/GitHub actions, `leading` and `actions` slots                         |
-| App shell & routes | `src/components/AppShell.vue`                                      | Persistent SWITCH between editor / settings / download views                                |
-| Inference flow     | `src/lib/inpainter.ts`                                             | Worker RPC wrapper → `src/workers/inpaint.worker.ts`                                        |
-| Pipeline & mask    | `src/lib/pipeline.ts`, `src/lib/mask.ts`                           | ROI crop → model-size tensors → feathered patch composite                                   |
-| Batch concurrency  | `src/lib/concurrency.ts`                                           | Persisted setting, clamp helper, shared Vue ref                                             |
-| GPU acceleration   | `src/lib/acceleration.ts`                                          | Persisted GPU switch; WebGPU→WASM fallback                                                  |
-| Model registry     | `src/config/models.ts`, `src/lib/config.ts`                        | Family groups, sources, mirrors, sizes, input kinds, descriptions, storage keys             |
-| Model loading      | `src/lib/model.ts`                                                 | IndexedDB cache → source reachability probe → first reachable source                        |
-| Update check       | `src/lib/update-check.ts`                                          | Desktop-only GitHub release check and startup preference                                    |
-| Image helpers      | `src/lib/image.ts`                                                 | File loading, thumbnails, canvas-to-blob, download helpers                                  |
-| i18n               | `src/lib/i18n.ts`, `src/locales/messages.ts`                       | zh/en strings for all user-facing text                                                      |
-| Theme              | `src/lib/theme.ts`, `src/styles/global.css`                        | Light/dark toggle and oklch CSS variables                                                   |
-| Desktop shell      | `electron/main.cjs`                                                | Loads built web UI; release workflow packages it                                            |
-| Setup scripts      | `scripts/copy-ort.mjs`, `scripts/release-notes.mjs`                | ORT asset copy; release notes extracted from `CHANGELOG.md`                                 |
+| Task               | Location                                                           | Notes                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Editor app         | `src/components/editor/EditorApp.vue`                              | Batch state, workers pool, processing, undo/redo, switcher/list, export, footer status (zoom, last inference time, GPU/threads) |
+| Home empty state   | `src/components/editor/EmptyState.vue`                             | Responsive hero, upload zone, feature highlights                                                                                |
+| Canvas & mask      | `src/components/editor/CanvasStage.vue`                            | Brush/rect painting, pan/zoom, mask history, overlay render                                                                     |
+| Side panel         | `src/components/editor/SidePanel.vue`                              | Actions, model selection, concurrency/GPU, feather, export                                                                      |
+| Settings           | `src/components/settings/SettingsPage.vue`                         | General top section, tabs, model downloads, cache, theme/language, about                                                        |
+| Download page      | `src/components/download/DownloadPage.vue`, `src/lib/changelog.ts` | GitHub release assets, platform detection, locale-aware changelog from local `CHANGELOG.md`                                     |
+| Shared header      | `src/components/AppHeader.vue`                                     | Brand, theme/language/GitHub actions, `leading` and `actions` slots                                                             |
+| App shell & routes | `src/components/AppShell.vue`                                      | Persistent SWITCH between editor / settings / download views                                                                    |
+| Inference flow     | `src/lib/inpainter.ts`                                             | Worker RPC wrapper → `src/workers/inpaint.worker.ts`                                                                            |
+| Pipeline & mask    | `src/lib/pipeline.ts`, `src/lib/mask.ts`                           | ROI crop → model-size tensors → feathered patch composite                                                                       |
+| Batch concurrency  | `src/lib/concurrency.ts`                                           | Persisted setting, clamp helper, shared Vue ref                                                                                 |
+| GPU acceleration   | `src/lib/acceleration.ts`                                          | Persisted GPU switch; WebGPU→WASM fallback                                                                                      |
+| Model registry     | `src/config/models.ts`, `src/lib/config.ts`                        | Family groups, sources, mirrors, sizes, input kinds, descriptions, storage keys                                                 |
+| Model loading      | `src/lib/model.ts`                                                 | IndexedDB cache → source reachability probe → first reachable source                                                            |
+| Update check       | `src/lib/update-check.ts`                                          | Desktop-only GitHub release check and startup preference                                                                        |
+| Image helpers      | `src/lib/image.ts`                                                 | File loading, thumbnails, canvas-to-blob, download helpers                                                                      |
+| i18n               | `src/lib/i18n.ts`, `src/locales/messages.ts`                       | zh/en strings for all user-facing text                                                                                          |
+| Theme              | `src/lib/theme.ts`, `src/styles/global.css`                        | Light/dark toggle and oklch CSS variables                                                                                       |
+| Desktop shell      | `electron/main.cjs`                                                | Loads built web UI; release workflow packages it                                                                                |
+| Setup scripts      | `scripts/copy-ort.mjs`, `scripts/release-notes.mjs`                | ORT asset copy; release notes extracted from `CHANGELOG.md`                                                                     |
 
 ## CONVENTIONS
 
@@ -120,7 +120,7 @@ npm run electron:build    # Build Windows portable / NSIS package
 - Model input formats are per-model (`input` field): `lama-packed` is one `[1, 4, size, size]` float32 tensor (RGB with masked pixels zeroed + mask, 1 = repaint); `image-mask-f32` is image `[1, 3, size, size]` float32 + mask `[1, 1, size, size]` float32 (1 = repaint); `image-mask-u8` is uint8 RGB + inverted uint8 mask (255 = keep, 0 = repaint; MI-GAN). Outputs are `[1, 3, size, size]` RGB
 - Model load order: IndexedDB cache → parallel HEAD probe of all sources (5s timeout each; unreachable hosts are skipped, all-fail falls back to original order) → download from the first reachable source, then remaining reachable fallbacks
 - Models are grouped in `src/config/models.ts` (`MODEL_GROUPS`); `src/lib/config.ts` derives the flat `MODELS` list and defaults to MI-GAN 512 (`DEFAULT_MODEL_ID`)
-- Three routes: `/` (editor), `/settings` (general/models/performance/appearance/cache/about), `/download` (desktop releases)
+- Three routes: `/` (editor), `/settings` (general [desktop-only]/model/performance/appearance/cache/about), `/download` (desktop releases)
 - `Layout.astro` uses Astro `ClientRouter`; `AppShell.vue` is mounted with `transition:persist` on pages so editor state survives client-side navigation. Restart the dev server after CSS-affecting changes if stale Vite/Tailwind stylesheet caches appear
 - Supports image paste (Ctrl+V), drag-drop, and file picker; accepted types: PNG, JPEG, WebP, AVIF
 - Verification gate in normal work: `npm run typecheck:vue` plus `npm run check`; ESLint/Prettier also run through lint-staged on commits

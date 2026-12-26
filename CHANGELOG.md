@@ -1,5 +1,23 @@
 # 更新日志
 
+## v0.1.7
+
+### 中文
+
+- 移除 DeepFill v2 模型
+- 简化侧边栏：移除处理中提示与后端状态显示
+- 最近一次推理耗时移至页脚展示
+- 桌面端设置页新增应用内更新下载入口并隐藏桌面版下载；优化更新检查流程并显示最新版本号
+- 下载页更新日志改为从本地文件渲染本地化内容，移除重复的版本名副标题
+
+### English
+
+- Removed the DeepFill v2 model
+- Simplified the side panel: removed the processing hint and backend status display
+- Moved the last inference time to the footer
+- Desktop builds now show the in-app update download and hide the desktop download entry; refined the update check flow and surfaced the latest version
+- The download page now renders localized changelog from a local file and drops the duplicate release name subtitle
+
 ## v0.1.6
 
 ### 中文

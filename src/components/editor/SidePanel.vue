@@ -15,7 +15,7 @@ import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
-import { MODELS, MODEL_GROUPS, getModelById } from '@/lib/config';
+import { ALL_MODELS, MODELS, MODEL_GROUPS, REGION_MODELS, getModelById } from '@/lib/config';
 import { formatBytes } from '@/lib/image';
 import { inspectCachedModel } from '@/lib/model';
 import type { ModelStatus, OutputFormat } from '@/lib/types';
@@ -27,6 +27,7 @@ const props = defineProps<{
   processing: boolean;
   stage: 'prepare' | 'inference' | null;
   selectedModel: string;
+  selectedRegionModel: string;
   modelState: ModelStatus['state'];
   modelError: string | null;
   modelProgress: number;
@@ -47,6 +48,7 @@ const emit = defineEmits<{
   applyMaskToAll: [];
   exportResult: [];
   selectModel: [id: string];
+  selectRegionModel: [id: string];
   retryModel: [];
   clearMask: [];
   clearAll: [];
@@ -70,7 +72,7 @@ const cachedModelIds = ref<Set<string>>(new Set());
 
 async function refreshCachedModels() {
   const entries = await Promise.all(
-    MODELS.map(async (model) => [model.id, (await inspectCachedModel(model)) !== null] as const),
+    ALL_MODELS.map(async (model) => [model.id, (await inspectCachedModel(model)) !== null] as const),
   );
   cachedModelIds.value = new Set(entries.filter(([, cached]) => cached).map(([id]) => id));
 }
@@ -97,6 +99,15 @@ const modelOptions = computed(() =>
     description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
     done: cachedModelIds.value.has(model.id),
     group: modelGroupLabels.get(model.id),
+  })),
+);
+
+const regionModelOptions = computed(() =>
+  REGION_MODELS.map((model) => ({
+    value: model.id,
+    label: model.label,
+    description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
+    done: model.models.every((file) => cachedModelIds.value.has(file.id)),
   })),
 );
 
@@ -196,7 +207,17 @@ function onFormatChange(value: string) {
 
     <div class="space-y-6 p-4">
       <section class="space-y-3">
-        <div>
+        <div v-if="props.regionMode">
+          <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideRegionModel') }}</span>
+          <Select
+            :model-value="props.selectedRegionModel"
+            :options="regionModelOptions"
+            :disabled="props.busy"
+            content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+            @update:model-value="emit('selectRegionModel', $event)"
+          />
+        </div>
+        <div v-else>
           <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
             :model-value="selectedModel"
@@ -207,7 +228,7 @@ function onFormatChange(value: string) {
           />
         </div>
 
-        <div v-if="props.modelState === 'loading'" class="space-y-1.5">
+        <div v-if="!props.regionMode && props.modelState === 'loading'" class="space-y-1.5">
           <div class="flex items-center justify-between text-[12px] text-muted-foreground">
             <span>{{ props.modelProgressLabel }}</span>
             <span class="tabular">{{ Math.round(props.modelProgress * 100) }}%</span>
@@ -221,7 +242,7 @@ function onFormatChange(value: string) {
         </div>
 
         <div
-          v-else-if="props.modelState === 'error'"
+          v-else-if="!props.regionMode && props.modelState === 'error'"
           class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-[12px] text-destructive"
         >
           <div class="flex items-start gap-2">
@@ -241,7 +262,7 @@ function onFormatChange(value: string) {
           </div>
         </div>
 
-        <p v-if="hint" class="text-[12px] leading-relaxed text-muted-foreground">
+        <p v-if="!props.regionMode && hint" class="text-[12px] leading-relaxed text-muted-foreground">
           {{ hint }}
         </p>
       </section>

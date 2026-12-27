@@ -1,7 +1,10 @@
 import {
   MODEL_ID_STORAGE_KEY,
   DEFAULT_MODEL_ID_STORAGE_KEY,
+  REGION_MODEL_ID_STORAGE_KEY,
+  DEFAULT_REGION_MODEL_ID,
   MODELS,
+  REGION_MODELS,
   DEFAULT_MODEL_ID,
   type ModelDescriptor,
 } from './config';
@@ -132,6 +135,29 @@ export function persistSelectedModelId(id: string): void {
   } catch (error) {
     console.warn(t('warnSaveModelSelection'), error);
   }
+}
+
+export function readSelectedRegionModelId(): string | null {
+  try {
+    return localStorage.getItem(REGION_MODEL_ID_STORAGE_KEY);
+  } catch (error) {
+    console.warn(t('warnReadModelSelection'), error);
+    return null;
+  }
+}
+
+export function persistSelectedRegionModelId(id: string): void {
+  try {
+    localStorage.setItem(REGION_MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn(t('warnSaveModelSelection'), error);
+  }
+}
+
+export function initialRegionModelId(): string {
+  const selectedId = readSelectedRegionModelId();
+  if (selectedId && REGION_MODELS.some((model) => model.id === selectedId)) return selectedId;
+  return DEFAULT_REGION_MODEL_ID;
 }
 
 export function readDefaultModelId(): string {

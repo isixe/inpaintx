@@ -24,7 +24,8 @@ export type ModelDescKey =
   | 'modelDescLamaDynamic'
   | 'modelDescMigan'
   | 'modelDescSamEncoder'
-  | 'modelDescSamDecoder';
+  | 'modelDescSamDecoder'
+  | 'modelDescSamRegion';
 
 export interface ModelDescriptor {
   id: string;
@@ -90,6 +91,31 @@ const findSamModel = (id: string): ModelDescriptor =>
 /** MobileSAM encoder/decoder descriptors shared by the SAM worker loader. */
 export const SAM_ENCODER: ModelDescriptor = findSamModel('sam-encoder');
 export const SAM_DECODER: ModelDescriptor = findSamModel('sam-decoder');
+
+/** One selectable region detection model (a whole segmentation model group). */
+export interface RegionModelDescriptor {
+  id: string;
+  /** Brand/name, intentionally not translated. */
+  label: string;
+  descKey: ModelDescKey;
+  /** Model files that make up the model; downloaded and cached together. */
+  models: ModelDescriptor[];
+  expectedBytes: number;
+}
+
+/** Region detection models offered in the editor's model picker. */
+export const REGION_MODELS: RegionModelDescriptor[] = (
+  MODEL_CATEGORIES.find((category) => category.id === 'segment')?.groups ?? []
+).map((group) => ({
+  id: group.id,
+  label: group.label,
+  descKey: 'modelDescSamRegion',
+  models: group.models,
+  expectedBytes: group.models.reduce((sum, model) => sum + model.expectedBytes, 0),
+}));
+
+export const DEFAULT_REGION_MODEL_ID = REGION_MODELS[0].id;
+export const REGION_MODEL_ID_STORAGE_KEY = 'paintx.region-model';
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;

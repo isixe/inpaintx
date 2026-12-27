@@ -49,7 +49,13 @@ import {
   loadImageFile,
 } from '@/lib/image';
 import { Inpainter, detectThreads, type InferenceProvider } from '@/lib/inpainter';
-import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/model';
+import {
+  initialModelId,
+  initialRegionModelId,
+  loadModelBuffer,
+  persistSelectedModelId,
+  persistSelectedRegionModelId,
+} from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
 import { SamDetector } from '@/lib/sam';
 import { initTheme } from '@/lib/theme';
@@ -161,6 +167,7 @@ const modelProgress = reactive({
 });
 const selectedModelId = ref(DEFAULT_MODEL_ID);
 const selectedModel = computed(() => getModelById(selectedModelId.value));
+const selectedRegionModelId = ref(initialRegionModelId());
 const threadCount = ref(detectThreads());
 const isolated = ref(typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
 const provider = ref<InferenceProvider>('wasm');
@@ -404,6 +411,12 @@ async function handleSelectModel(id: string) {
   } catch (error) {
     showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
   }
+}
+
+function handleSelectRegionModel(id: string) {
+  if (id === selectedRegionModelId.value) return;
+  selectedRegionModelId.value = id;
+  persistSelectedRegionModelId(id);
 }
 
 /** Re-create the inference session so a manual GPU toggle takes effect. */
@@ -1660,6 +1673,7 @@ onBeforeUnmount(() => {
           v-model:quality="quality"
           :region-mode="editMode === 'region'"
           :selected-model="selectedModelId"
+          :selected-region-model="selectedRegionModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
@@ -1683,6 +1697,7 @@ onBeforeUnmount(() => {
           @clear-mask="clearMask"
           @clear-all="clearAllImages"
           @select-model="handleSelectModel"
+          @select-region-model="handleSelectRegionModel"
           @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
         />
@@ -1695,6 +1710,7 @@ onBeforeUnmount(() => {
           v-model:quality="quality"
           :region-mode="editMode === 'region'"
           :selected-model="selectedModelId"
+          :selected-region-model="selectedRegionModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
@@ -1718,6 +1734,7 @@ onBeforeUnmount(() => {
           @clear-mask="clearMask"
           @clear-all="clearAllImages"
           @select-model="handleSelectModel"
+          @select-region-model="handleSelectRegionModel"
           @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
         />

@@ -207,17 +207,6 @@ function onFormatChange(value: string) {
 
     <div class="space-y-6 p-4">
       <section class="space-y-3">
-        <div>
-          <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideModel') }}</span>
-          <Select
-            :model-value="selectedModel"
-            :options="modelOptions"
-            :disabled="props.busy"
-            content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
-            @update:model-value="emit('selectModel', $event)"
-          />
-        </div>
-
         <div v-if="props.regionMode">
           <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideRegionModel') }}</span>
           <Select
@@ -226,6 +215,17 @@ function onFormatChange(value: string) {
             :disabled="props.busy"
             content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
             @update:model-value="emit('selectRegionModel', $event)"
+          />
+        </div>
+
+        <div>
+          <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideModel') }}</span>
+          <Select
+            :model-value="selectedModel"
+            :options="modelOptions"
+            :disabled="props.busy"
+            content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+            @update:model-value="emit('selectModel', $event)"
           />
         </div>
 

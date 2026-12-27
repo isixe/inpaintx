@@ -2,11 +2,14 @@
  * Model registry data. Download links, names, sizes only —
  * types, descriptions (i18n) and helpers live in `src/lib/config.ts`.
  *
- * Models are organized into family groups (LaMa, MI-GAN, …) that surface as
- * section headings in the model pickers. The flat `MODELS` list is derived
- * from these groups in `src/lib/config.ts`.
+ * Inpainting models are organized into family groups (LaMa, MI-GAN, …) that
+ * surface as section headings in the model pickers; the flat `MODELS` list is
+ * derived from these groups in `src/lib/config.ts`. The MobileSAM group lists
+ * the region detection models shown on their own tab in settings.
  */
 import type { ModelGroupDescriptor } from '../lib/config';
+
+const HF_SAM_BASE = 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main';
 
 export const MODEL_GROUPS: ModelGroupDescriptor[] = [
   {
@@ -69,3 +72,37 @@ export const MODEL_GROUPS: ModelGroupDescriptor[] = [
     ],
   },
 ];
+
+/**
+ * Region segmentation models (MobileSAM click-to-detect). Their `input` field
+ * is a placeholder to satisfy `ModelDescriptor`; the SAM worker has its own
+ * tensor protocol (see `src/lib/sam.ts`).
+ */
+export const SAM_MODEL_GROUP: ModelGroupDescriptor = {
+  id: 'mobilesam',
+  label: 'MobileSAM',
+  models: [
+    {
+      id: 'sam-encoder',
+      label: 'MobileSAM · Encoder',
+      name: 'mobile_sam_encoder.onnx',
+      inputSize: 1024,
+      expectedBytes: 28_016_162,
+      input: 'image-mask-f32',
+      descKey: 'modelDescSamEncoder',
+      sources: `${HF_SAM_BASE}/mobile_sam_encoder.onnx`,
+      mirrors: [],
+    },
+    {
+      id: 'sam-decoder',
+      label: 'MobileSAM · Decoder',
+      name: 'mobile_sam_decoder.onnx',
+      inputSize: 1024,
+      expectedBytes: 16_500_644,
+      input: 'image-mask-f32',
+      descKey: 'modelDescSamDecoder',
+      sources: `${HF_SAM_BASE}/mobile_sam_decoder.onnx`,
+      mirrors: [],
+    },
+  ],
+};

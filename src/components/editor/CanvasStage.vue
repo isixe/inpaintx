@@ -4,7 +4,6 @@ import { useEventListener, useResizeObserver } from '@vueuse/core';
 import Slider from '@/components/ui/Slider.vue';
 import { t } from '@/lib/i18n';
 import { hasMaskContent } from '@/lib/mask';
-import { DEFAULT_REGION_TOLERANCE, floodFillRegion } from '@/lib/region';
 import type { EditMode, ToolMode } from '@/lib/types';
 
 const MAX_HISTORY = 40;
@@ -19,11 +18,14 @@ const props = withDefaults(
     maskVisible: boolean;
     /** Interaction mode; 'region' detects image regions by click to enhance the mask. */
     mode?: EditMode;
-    /** Color tolerance (Euclidean RGB distance) for region recognition. */
-    regionTolerance?: number;
+    /**
+     * AI region detection callback (MobileSAM): resolves the binary mask
+     * (1 = foreground) of the clicked region at the image's original size.
+     */
+    detectRegion?: (point: { x: number; y: number }) => Promise<Uint8Array | null>;
     busy?: boolean;
   }>(),
-  { mode: 'paint', regionTolerance: DEFAULT_REGION_TOLERANCE },
+  { mode: 'paint', detectRegion: undefined },
 );
 
 const emit = defineEmits<{
@@ -72,9 +74,8 @@ let longPressPoint: { x: number; y: number } | null = null;
 // point the recognition would run from.
 let regionStart: { x: number; y: number } | null = null;
 let regionPoint: { x: number; y: number } | null = null;
-// Full-resolution pixel cache of the current image, built lazily on first click.
-let regionSource: ImageData | null = null;
-let regionSourceFor: ImageBitmap | null = null;
+// True while an AI region detection is in flight; blocks re-entrant clicks.
+const detecting = ref(false);
 
 const wrapperClass = computed(() => [
   'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
@@ -525,63 +526,51 @@ function fillRectMask(start: { x: number; y: number }, end: { x: number; y: numb
   strokeDirty = true;
 }
 
-/** Rasterize the current image once and reuse the pixels for repeated clicks. */
-function ensureRegionSource(): ImageData | null {
+/** Detect the AI-segmented region under a click and union it into the mask. */
+async function runRegionDetection(point: { x: number; y: number }) {
+  if (!maskCtx || !tintCtx || !props.detectRegion || detecting.value) return;
   const img = props.image;
-  if (!img) return null;
-  if (regionSourceFor === img && regionSource) return regionSource;
-  const canvas = document.createElement('canvas');
-  canvas.width = img.width;
-  canvas.height = img.height;
-  const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) return null;
-  context.drawImage(img, 0, 0);
-  regionSource = context.getImageData(0, 0, img.width, img.height);
-  regionSourceFor = img;
-  return regionSource;
-}
+  if (!img) return;
 
-/** Flood-fill from a clicked point and union the detected region into the mask. */
-async function detectRegion(point: { x: number; y: number }) {
-  if (!maskCtx || !tintCtx) return;
-  const source = ensureRegionSource();
-  if (!source) return;
+  detecting.value = true;
+  try {
+    const seedX = clamp(Math.floor(point.x), 0, img.width - 1);
+    const seedY = clamp(Math.floor(point.y), 0, img.height - 1);
+    const mask = await props.detectRegion({ x: seedX, y: seedY });
+    if (!mask || mask.length !== img.width * img.height) return;
 
-  const seedX = clamp(Math.floor(point.x), 0, source.width - 1);
-  const seedY = clamp(Math.floor(point.y), 0, source.height - 1);
-  const result = floodFillRegion(source, seedX, seedY, props.regionTolerance);
-  if (!result) return;
+    // White pixels for the mask, red for the tint overlay; both are drawn with
+    // drawImage so the region unions with the existing mask instead of replacing it.
+    const maskData = new ImageData(img.width, img.height);
+    const tintData = new ImageData(img.width, img.height);
+    for (let i = 0; i < mask.length; i += 1) {
+      if (mask[i] === 0) continue;
+      const offset = i * 4;
+      maskData.data[offset] = 255;
+      maskData.data[offset + 1] = 255;
+      maskData.data[offset + 2] = 255;
+      maskData.data[offset + 3] = 255;
+      tintData.data[offset] = 239;
+      tintData.data[offset + 1] = 68;
+      tintData.data[offset + 2] = 68;
+      tintData.data[offset + 3] = 255;
+    }
 
-  // White pixels for the mask, red for the tint overlay; both are drawn with
-  // drawImage so the region unions with the existing mask instead of replacing it.
-  const { mask } = result;
-  const maskData = new ImageData(source.width, source.height);
-  const tintData = new ImageData(source.width, source.height);
-  for (let i = 0; i < mask.length; i += 1) {
-    if (mask[i] === 0) continue;
-    const offset = i * 4;
-    maskData.data[offset] = 255;
-    maskData.data[offset + 1] = 255;
-    maskData.data[offset + 2] = 255;
-    maskData.data[offset + 3] = 255;
-    tintData.data[offset] = 239;
-    tintData.data[offset + 1] = 68;
-    tintData.data[offset + 2] = 68;
-    tintData.data[offset + 3] = 255;
+    const regionCanvas = document.createElement('canvas');
+    regionCanvas.width = img.width;
+    regionCanvas.height = img.height;
+    const regionCtx = regionCanvas.getContext('2d');
+    if (!regionCtx) return;
+
+    regionCtx.putImageData(maskData, 0, 0);
+    maskCtx.drawImage(regionCanvas, 0, 0);
+    regionCtx.putImageData(tintData, 0, 0);
+    tintCtx.drawImage(regionCanvas, 0, 0);
+
+    await commitStroke();
+  } finally {
+    detecting.value = false;
   }
-
-  const regionCanvas = document.createElement('canvas');
-  regionCanvas.width = source.width;
-  regionCanvas.height = source.height;
-  const regionCtx = regionCanvas.getContext('2d');
-  if (!regionCtx) return;
-
-  regionCtx.putImageData(maskData, 0, 0);
-  maskCtx.drawImage(regionCanvas, 0, 0);
-  regionCtx.putImageData(tintData, 0, 0);
-  tintCtx.drawImage(regionCanvas, 0, 0);
-
-  await commitStroke();
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -606,12 +595,12 @@ function onPointerDown(event: PointerEvent) {
   }
 
   const wantPan = event.button === 1 || props.tool === 'pan';
-  if (!wantPan && props.busy) return;
+  if (!wantPan && (props.busy || detecting.value)) return;
 
   canvas.setPointerCapture(event.pointerId);
   activePointer = event.pointerId;
 
-  // Region mode turns a plain click into flood-fill recognition; a drag past a
+  // Region mode turns a plain click into AI region detection; a drag past a
   // few pixels (converted in onPointerMove) still pans. The mask is never erased.
   if (!wantPan && props.mode === 'region') {
     const raw = toImagePoint(event.clientX, event.clientY);
@@ -755,7 +744,7 @@ function finishInteraction(event?: PointerEvent) {
     const point = regionPoint;
     regionPoint = null;
     // Only a still click recognizes; drags were already converted to pans.
-    if (point && event?.type === 'pointerup') void detectRegion(point);
+    if (point && event?.type === 'pointerup') void runRegionDetection(point);
   }
 
   interaction = 'idle';

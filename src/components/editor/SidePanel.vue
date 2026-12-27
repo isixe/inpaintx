@@ -37,7 +37,7 @@ const props = defineProps<{
   batchRunning: boolean;
   batchFinished: number;
   batchTotal: number;
-  /** Region mode is active; shows the detection tolerance control. */
+  /** Region mode is active; shows the AI detection hint. */
   regionMode?: boolean;
 }>();
 
@@ -57,7 +57,6 @@ const emit = defineEmits<{
 const feather = defineModel<number>('feather', { required: true });
 const outputFormat = defineModel<string>('outputFormat', { required: true });
 const quality = defineModel<number>('quality', { required: true });
-const regionTolerance = defineModel<number>('regionTolerance', { required: true });
 
 const formatOptions = computed(() => [
   { value: 'image/png', label: t('formatPng') },
@@ -276,13 +275,9 @@ function onFormatChange(value: string) {
 
       <section v-if="props.regionMode" class="space-y-3">
         <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-[12px]">
-            <span class="text-muted-foreground">{{ t('regionTolerance') }}</span>
-            <span class="tabular text-foreground/80">{{ regionTolerance }}</span>
-          </div>
-          <Slider v-model="regionTolerance" :min="4" :max="120" :step="1" />
+          <div class="text-[12px] font-medium text-foreground/90">{{ t('regionAiTitle') }}</div>
           <p class="text-[11px] leading-relaxed text-muted-foreground/80">
-            {{ t('regionToleranceDesc') }}
+            {{ t('regionAiDesc') }}
           </p>
         </div>
       </section>

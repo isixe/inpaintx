@@ -19,7 +19,12 @@ export type ModelInputKind = 'lama-packed' | 'image-mask-f32' | 'image-mask-u8';
 
 /** i18n message keys allowed as a model description. */
 export type ModelDescKey =
-  'modelDescLamaInt8' | 'modelDescLamaFp16' | 'modelDescLamaDynamic' | 'modelDescMigan';
+  | 'modelDescLamaInt8'
+  | 'modelDescLamaFp16'
+  | 'modelDescLamaDynamic'
+  | 'modelDescMigan'
+  | 'modelDescSamEncoder'
+  | 'modelDescSamDecoder';
 
 export interface ModelDescriptor {
   id: string;
@@ -45,7 +50,7 @@ export type ModelTensors =
   | { kind: 'image-mask-f32'; image: Float32Array; mask: Float32Array }
   | { kind: 'image-mask-u8'; image: Uint8Array; mask: Uint8Array };
 
-import { MODEL_GROUPS as MODEL_DATA } from '../config/models';
+import { MODEL_GROUPS as MODEL_DATA, SAM_MODEL_GROUP as SAM_GROUP_DATA } from '../config/models';
 
 /** A model family (e.g. LaMa, MI-GAN) shown as a section heading in pickers. */
 export interface ModelGroupDescriptor {
@@ -55,10 +60,36 @@ export interface ModelGroupDescriptor {
   models: ModelDescriptor[];
 }
 
+export type ModelCategoryId = 'inpaint' | 'segment';
+
+/** A task category (tab in settings) holding one or more model groups. */
+export interface ModelCategoryDescriptor {
+  id: ModelCategoryId;
+  groups: ModelGroupDescriptor[];
+}
+
 export const MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_DATA;
 
-/** Flat view over all grouped models, preserving group order. */
+/** Flat view over all inpainting models, preserving group order. */
 export const MODELS: ModelDescriptor[] = MODEL_GROUPS.flatMap((group) => group.models);
+
+/** Settings tabs: inpainting models vs. region segmentation models. */
+export const MODEL_CATEGORIES: ModelCategoryDescriptor[] = [
+  { id: 'inpaint', groups: MODEL_GROUPS },
+  { id: 'segment', groups: [SAM_GROUP_DATA] },
+];
+
+/** Flat view over every model listed in settings (all categories). */
+export const ALL_MODELS: ModelDescriptor[] = MODEL_CATEGORIES.flatMap((category) =>
+  category.groups.flatMap((group) => group.models),
+);
+
+const findSamModel = (id: string): ModelDescriptor =>
+  SAM_GROUP_DATA.models.find((model) => model.id === id) ?? SAM_GROUP_DATA.models[0];
+
+/** MobileSAM encoder/decoder descriptors shared by the SAM worker loader. */
+export const SAM_ENCODER: ModelDescriptor = findSamModel('sam-encoder');
+export const SAM_DECODER: ModelDescriptor = findSamModel('sam-decoder');
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;

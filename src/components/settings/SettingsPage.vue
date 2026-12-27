@@ -43,7 +43,7 @@ import {
   maxBatchConcurrency,
   setBatchConcurrency,
 } from '@/lib/concurrency';
-import { MODELS, MODEL_GROUPS, type ModelDescriptor } from '@/lib/config';
+import { ALL_MODELS, MODEL_CATEGORIES, type ModelCategoryId, type ModelDescriptor } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
@@ -158,12 +158,22 @@ function createTask(model: ModelDescriptor): ModelTask {
 }
 
 const modelTasks = reactive<Record<string, ModelTask>>(
-  Object.fromEntries(MODELS.map((model) => [model.id, createTask(model)])),
+  Object.fromEntries(ALL_MODELS.map((model) => [model.id, createTask(model)])),
 );
 const selectedModelId = ref(initialModelId());
 const defaultModelId = ref(readDefaultModelId());
 
-const cachedModels = computed(() => MODELS.filter((model) => modelTasks[model.id].cached));
+const activeModelCategory = ref<ModelCategoryId>('inpaint');
+const activeModelGroups = computed(
+  () => MODEL_CATEGORIES.find((category) => category.id === activeModelCategory.value)?.groups ?? [],
+);
+const isInpaintCategory = computed(() => activeModelCategory.value === 'inpaint');
+
+function modelCategoryLabel(id: ModelCategoryId): string {
+  return id === 'inpaint' ? t('modelTabInpaint') : t('modelTabSegment');
+}
+
+const cachedModels = computed(() => ALL_MODELS.filter((model) => modelTasks[model.id].cached));
 
 const collapsedModelGroups = ref(new Set<string>());
 
@@ -177,7 +187,9 @@ const totalCachedBytes = computed(() =>
   cachedModels.value.reduce((sum, model) => sum + modelTasks[model.id].bytes, 0),
 );
 const cacheBytes = computed(() => formatBytes(totalCachedBytes.value));
-const anyDownloading = computed(() => MODELS.some((model) => modelTasks[model.id].status === 'downloading'));
+const anyDownloading = computed(() =>
+  ALL_MODELS.some((model) => modelTasks[model.id].status === 'downloading'),
+);
 
 const toast = refAutoReset<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null, 4200);
 const errorLog = ref<string | null>(null);
@@ -190,7 +202,7 @@ function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info')
 
 async function refreshCacheInfo() {
   await Promise.all(
-    MODELS.map(async (model) => {
+    ALL_MODELS.map(async (model) => {
       const task = modelTasks[model.id];
       if (task.status === 'downloading') return;
       try {
@@ -394,7 +406,7 @@ async function handleDeleteModel(model: ModelDescriptor) {
 
 async function handleClearCache() {
   if (anyDownloading.value) return;
-  const targets = MODELS.filter((model) => modelTasks[model.id].cached);
+  const targets = ALL_MODELS.filter((model) => modelTasks[model.id].cached);
   if (!targets.length) return;
 
   const results = await Promise.allSettled(targets.map((model) => clearCachedModel(model)));
@@ -533,7 +545,36 @@ onBeforeUnmount(() => {
             </header>
 
             <div v-if="activeSection === 'model'">
-              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mt-3 mb-2 first:mt-0 last:mb-0">
+              <div
+                role="tablist"
+                :aria-label="t('sectionModel')"
+                class="mb-4 inline-flex items-center gap-1 rounded-xl border border-border/70 bg-muted/40 p-1"
+              >
+                <button
+                  v-for="category in MODEL_CATEGORIES"
+                  :key="category.id"
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeModelCategory === category.id"
+                  :class="
+                    cn(
+                      'rounded-lg px-3 py-1.5 text-[12px] font-medium transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none',
+                      activeModelCategory === category.id
+                        ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )
+                  "
+                  @click="activeModelCategory = category.id"
+                >
+                  {{ modelCategoryLabel(category.id) }}
+                </button>
+              </div>
+
+              <section
+                v-for="group in activeModelGroups"
+                :key="group.id"
+                class="mt-3 mb-2 first:mt-0 last:mb-0"
+              >
                 <h3>
                   <button
                     type="button"
@@ -555,13 +596,14 @@ onBeforeUnmount(() => {
                   <li
                     v-for="model in group.models"
                     :key="model.id"
-                    class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
-                    :class="
-                      model.id === selectedModelId
+                    class="flex items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
+                    :class="[
+                      isInpaintCategory ? 'cursor-pointer' : '',
+                      isInpaintCategory && model.id === selectedModelId
                         ? 'border-primary/60 ring-1 ring-primary/30'
-                        : 'border-border/70 hover:border-border'
-                    "
-                    @click="handleModelCardSelect(model)"
+                        : 'border-border/70 hover:border-border',
+                    ]"
+                    @click="isInpaintCategory && handleModelCardSelect(model)"
                   >
                     <div class="min-w-0 flex-1">
                       <span class="block text-[15px] font-medium text-foreground">{{ model.label }}</span>
@@ -647,6 +689,7 @@ onBeforeUnmount(() => {
                         <Trash class="size-3.5" />
                       </button>
                       <button
+                        v-if="isInpaintCategory"
                         type="button"
                         class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                         :class="

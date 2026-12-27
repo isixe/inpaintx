@@ -51,7 +51,7 @@ import {
 import { Inpainter, detectThreads, type InferenceProvider } from '@/lib/inpainter';
 import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
-import { DEFAULT_REGION_TOLERANCE } from '@/lib/region';
+import { SamDetector } from '@/lib/sam';
 import { initTheme } from '@/lib/theme';
 import type { EditMode, ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
 import { isDesktopApp } from '@/lib/update-check';
@@ -127,8 +127,13 @@ const tool = ref<ToolMode>('brush');
 // Canvas interaction mode: manual painting vs. region recognition (mask enhancement).
 // Switching modes never touches the mask.
 const editMode = ref<EditMode>('paint');
-// Color similarity range for region recognition clicks (Euclidean RGB distance).
-const regionTolerance = ref(DEFAULT_REGION_TOLERANCE);
+// AI region detection (MobileSAM). The encoder embedding is cached per image,
+// so repeated clicks only run the lightweight decoder.
+const samDetector = new SamDetector();
+let samEncodedKey: string | null = null;
+let samEncodedBitmap: ImageBitmap | null = null;
+let samKeyCounter = 0;
+let samDownloadNotified = false;
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
 const brushSize = ref(window.matchMedia('(max-width: 1023.98px)').matches ? 100 : 40);
 const featherPx = ref(0);
@@ -640,6 +645,62 @@ function onEditModeChange(value: EditMode) {
   if (value === 'region') showToast(t('toastRegionMode'), 'info');
 }
 
+/**
+ * AI region detection for the Detect tool: MobileSAM click segmentation over
+ * the currently displayed image. Encodes once per image, then decodes per
+ * click; returns a binary mask at the original image size (1 = foreground).
+ */
+async function detectRegion(point: { x: number; y: number }): Promise<Uint8Array | null> {
+  const bitmap = displayImage.value;
+  if (!bitmap) return null;
+
+  try {
+    await samDetector.ensureModels((status) => {
+      if (status.state === 'downloading' && !samDownloadNotified) {
+        samDownloadNotified = true;
+        showToast(t('toastSamDownloading'), 'info');
+      }
+      if (status.state === 'ready') {
+        samDownloadNotified = false;
+      }
+    });
+  } catch (error) {
+    samDownloadNotified = false;
+    showToast(t('toastSamDownloadFailed'), 'error');
+    console.error('[sam] model load failed', error);
+    return null;
+  }
+
+  try {
+    if (samEncodedKey === null || samEncodedBitmap !== bitmap) {
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      if (!context) return null;
+      context.drawImage(bitmap, 0, 0);
+      const rgba = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      samKeyCounter += 1;
+      const key = `sam-img-${samKeyCounter}`;
+      await samDetector.encode(key, rgba, bitmap.width, bitmap.height);
+      samEncodedKey = key;
+      samEncodedBitmap = bitmap;
+    }
+    return await samDetector.decode(samEncodedKey, [point], bitmap.width, bitmap.height);
+  } catch (error) {
+    // A stale embedding (worker restarted or cache replaced) is retried once
+    // with a forced re-encode; anything else surfaces as a toast.
+    if (error instanceof Error && error.message === 'stale-encode' && samEncodedBitmap === bitmap) {
+      samEncodedKey = null;
+      samEncodedBitmap = null;
+      return detectRegion(point);
+    }
+    showToast(t('toastRegionDetectFailed'), 'error');
+    console.error('[sam] detection failed', error);
+    return null;
+  }
+}
+
 function clearMask() {
   canvasStage.value?.clearMask();
   const item = activeItem.value;
@@ -1144,6 +1205,7 @@ onBeforeUnmount(() => {
   modelToken += 1;
   disposeExtraWorkers();
   inpainter.dispose();
+  samDetector.dispose();
   for (const item of items.value) cleanupItem(item);
   items.value = [];
 });
@@ -1238,7 +1300,7 @@ onBeforeUnmount(() => {
           :image="displayImage"
           :mask-visible="true"
           :mode="editMode"
-          :region-tolerance="regionTolerance"
+          :detect-region="detectRegion"
           :busy="processing"
           @mask-change="onMaskChange"
           @history-change="onHistoryChange"
@@ -1596,7 +1658,6 @@ onBeforeUnmount(() => {
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
           v-model:quality="quality"
-          v-model:region-tolerance="regionTolerance"
           :region-mode="editMode === 'region'"
           :selected-model="selectedModelId"
           :has-source="Boolean(source)"
@@ -1632,7 +1693,6 @@ onBeforeUnmount(() => {
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
           v-model:quality="quality"
-          v-model:region-tolerance="regionTolerance"
           :region-mode="editMode === 'region'"
           :selected-model="selectedModelId"
           :has-source="Boolean(source)"

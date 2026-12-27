@@ -38,7 +38,7 @@ const props = defineProps<{
   batchRunning: boolean;
   batchFinished: number;
   batchTotal: number;
-  /** Region mode is active; shows the AI detection hint. */
+  /** Region mode is active; shows the region detection model selector and AI hint. */
   regionMode?: boolean;
 }>();
 
@@ -207,17 +207,7 @@ function onFormatChange(value: string) {
 
     <div class="space-y-6 p-4">
       <section class="space-y-3">
-        <div v-if="props.regionMode">
-          <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideRegionModel') }}</span>
-          <Select
-            :model-value="props.selectedRegionModel"
-            :options="regionModelOptions"
-            :disabled="props.busy"
-            content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
-            @update:model-value="emit('selectRegionModel', $event)"
-          />
-        </div>
-        <div v-else>
+        <div>
           <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
             :model-value="selectedModel"
@@ -228,7 +218,18 @@ function onFormatChange(value: string) {
           />
         </div>
 
-        <div v-if="!props.regionMode && props.modelState === 'loading'" class="space-y-1.5">
+        <div v-if="props.regionMode">
+          <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideRegionModel') }}</span>
+          <Select
+            :model-value="props.selectedRegionModel"
+            :options="regionModelOptions"
+            :disabled="props.busy"
+            content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+            @update:model-value="emit('selectRegionModel', $event)"
+          />
+        </div>
+
+        <div v-if="props.modelState === 'loading'" class="space-y-1.5">
           <div class="flex items-center justify-between text-[12px] text-muted-foreground">
             <span>{{ props.modelProgressLabel }}</span>
             <span class="tabular">{{ Math.round(props.modelProgress * 100) }}%</span>
@@ -242,7 +243,7 @@ function onFormatChange(value: string) {
         </div>
 
         <div
-          v-else-if="!props.regionMode && props.modelState === 'error'"
+          v-else-if="props.modelState === 'error'"
           class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-[12px] text-destructive"
         >
           <div class="flex items-start gap-2">
@@ -262,7 +263,7 @@ function onFormatChange(value: string) {
           </div>
         </div>
 
-        <p v-if="!props.regionMode && hint" class="text-[12px] leading-relaxed text-muted-foreground">
+        <p v-if="hint" class="text-[12px] leading-relaxed text-muted-foreground">
           {{ hint }}
         </p>
       </section>

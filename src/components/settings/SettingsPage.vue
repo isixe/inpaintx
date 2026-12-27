@@ -45,16 +45,19 @@ import {
 } from '@/lib/concurrency';
 import { ALL_MODELS, MODEL_CATEGORIES, type ModelCategoryId, type ModelDescriptor } from '@/lib/config';
 import { cn } from '@/lib/cn';
+import { setEditMode } from '@/lib/edit-mode';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
 import { initLocale, t } from '@/lib/i18n';
 import {
   clearCachedModel,
   initialModelId,
+  initialRegionModelId,
   inspectCachedModel,
   loadModelBuffer,
   persistDefaultModelId,
   persistSelectedModelId,
+  persistSelectedRegionModelId,
   readDefaultModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
@@ -161,6 +164,7 @@ const modelTasks = reactive<Record<string, ModelTask>>(
   Object.fromEntries(ALL_MODELS.map((model) => [model.id, createTask(model)])),
 );
 const selectedModelId = ref(initialModelId());
+const selectedRegionModelId = ref(initialRegionModelId());
 const defaultModelId = ref(readDefaultModelId());
 
 const activeModelCategory = ref<ModelCategoryId>('inpaint');
@@ -299,11 +303,25 @@ function handleConcurrencyChange(value: number) {
   showToast(t('toastConcurrencySet', { count: batchConcurrency.value }), 'success');
 }
 
-function handleModelCardSelect(model: ModelDescriptor) {
+function isModelCardSelected(model: ModelDescriptor, groupId: string): boolean {
+  return isInpaintCategory.value
+    ? model.id === selectedModelId.value
+    : groupId === selectedRegionModelId.value;
+}
+
+function handleModelCardSelect(model: ModelDescriptor, groupId: string) {
   if (modelTasks[model.id].status === 'downloading') return;
-  if (selectedModelId.value !== model.id) {
-    selectedModelId.value = model.id;
-    persistSelectedModelId(model.id);
+  if (isInpaintCategory.value) {
+    if (selectedModelId.value !== model.id) {
+      selectedModelId.value = model.id;
+      persistSelectedModelId(model.id);
+    }
+  } else {
+    if (selectedRegionModelId.value !== groupId) {
+      selectedRegionModelId.value = groupId;
+      persistSelectedRegionModelId(groupId);
+    }
+    setEditMode('region');
   }
   navigate('/');
 }
@@ -596,14 +614,13 @@ onBeforeUnmount(() => {
                   <li
                     v-for="model in group.models"
                     :key="model.id"
-                    class="flex items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
-                    :class="[
-                      isInpaintCategory ? 'cursor-pointer' : '',
-                      isInpaintCategory && model.id === selectedModelId
+                    class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
+                    :class="
+                      isModelCardSelected(model, group.id)
                         ? 'border-primary/60 ring-1 ring-primary/30'
-                        : 'border-border/70 hover:border-border',
-                    ]"
-                    @click="isInpaintCategory && handleModelCardSelect(model)"
+                        : 'border-border/70 hover:border-border'
+                    "
+                    @click="handleModelCardSelect(model, group.id)"
                   >
                     <div class="min-w-0 flex-1">
                       <span class="block text-[15px] font-medium text-foreground">{{ model.label }}</span>

@@ -38,6 +38,7 @@ import {
 } from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
 import { batchConcurrency, clampBatchConcurrency, initBatchConcurrency } from '@/lib/concurrency';
+import { editMode, setEditMode } from '@/lib/edit-mode';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { initLocale, t } from '@/lib/i18n';
 import {
@@ -130,9 +131,9 @@ const someSelected = computed(() => selectedCount.value > 0 && !allSelected.valu
 const downloadableSelectedCount = computed(() => selectedItems.value.filter((item) => item.result).length);
 
 const tool = ref<ToolMode>('brush');
-// Canvas interaction mode: manual painting vs. region recognition (mask enhancement).
+// Canvas interaction mode (manual painting vs. region recognition) lives in a
+// shared persisted ref so settings can switch the editor into region mode.
 // Switching modes never touches the mask.
-const editMode = ref<EditMode>('paint');
 // AI region detection (MobileSAM). The encoder embedding is cached per image,
 // so repeated clicks only run the lightweight decoder.
 const samDetector = new SamDetector();
@@ -654,7 +655,7 @@ function onMaskChange(value: boolean) {
 
 function onEditModeChange(value: EditMode) {
   if (editMode.value === value) return;
-  editMode.value = value;
+  setEditMode(value);
   if (value === 'region') showToast(t('toastRegionMode'), 'info');
 }
 

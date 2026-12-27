@@ -16,7 +16,7 @@ export interface ModelLoadResult {
   cached: boolean;
 }
 
-type ProgressFn = (loaded: number, total: number) => void;
+type ProgressFn = (loaded: number, total: number, cached?: boolean) => void;
 
 /**
  * Model buffers persist in IndexedDB: `models` holds the raw ArrayBuffers and
@@ -309,7 +309,7 @@ export async function loadModelBuffer(options: {
 
   const cached = await readCachedModel(model);
   if (cached) {
-    onProgress?.(cached.byteLength, cached.byteLength);
+    onProgress?.(cached.byteLength, cached.byteLength, true);
     return { buffer: cached, source: t('sourceBrowserCache'), cached: true };
   }
 

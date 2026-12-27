@@ -670,7 +670,7 @@ async function detectRegion(point: { x: number; y: number }): Promise<Uint8Array
 
   try {
     await samDetector.ensureModels((status) => {
-      if (status.state === 'downloading' && !samDownloadNotified) {
+      if (status.state === 'downloading' && !status.cached && !samDownloadNotified) {
         samDownloadNotified = true;
         showToast(t('toastSamDownloading'), 'info');
       }

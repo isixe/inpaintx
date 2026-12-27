@@ -29,6 +29,8 @@ export interface SamStatus {
   file?: 'encoder' | 'decoder';
   loaded?: number;
   total?: number;
+  /** True when the reported bytes came from the IndexedDB cache, not the network. */
+  cached?: boolean;
 }
 
 interface PendingRequest {
@@ -168,11 +170,13 @@ export class SamDetector {
     const [encoderResult, decoderResult] = await Promise.all([
       loadModelBuffer({
         model: SAM_ENCODER,
-        onProgress: (loaded, total) => onStatus?.({ state: 'downloading', file: 'encoder', loaded, total }),
+        onProgress: (loaded, total, cached) =>
+          onStatus?.({ state: 'downloading', file: 'encoder', loaded, total, cached }),
       }),
       loadModelBuffer({
         model: SAM_DECODER,
-        onProgress: (loaded, total) => onStatus?.({ state: 'downloading', file: 'decoder', loaded, total }),
+        onProgress: (loaded, total, cached) =>
+          onStatus?.({ state: 'downloading', file: 'decoder', loaded, total, cached }),
       }),
     ]);
 
@@ -199,6 +203,7 @@ export class SamDetector {
     });
 
     await run;
+    onStatus?.({ state: 'ready' });
   }
 
   private failAll(error: Error): void {

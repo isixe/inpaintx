@@ -300,6 +300,8 @@ const zh = {
   errInferenceNotReady: '推理模型尚未就绪',
   errInferenceDisposed: '推理线程已关闭',
   errMaskRequired: '请先在图片上涂抹需要修复的区域',
+  errMaskTooLarge:
+    '选区过大（约 {percent}% 被涂抹），当前模型缺少可见上下文无法修复，请改用 MI-GAN 模型或缩小选区',
   errCanvasContext: '无法创建画布上下文',
   warnReadTheme: '无法读取主题设置',
   warnSaveTheme: '无法保存主题设置',
@@ -626,6 +628,8 @@ const en: Record<MessageKey, string> = {
   errInferenceNotReady: 'Inference model is not ready',
   errInferenceDisposed: 'Inference worker has been closed',
   errMaskRequired: 'Paint the area to inpaint first',
+  errMaskTooLarge:
+    'Selection too large (~{percent}% masked). The current model has no visible context left to fill it — switch to the MI-GAN model or reduce the selection.',
   errCanvasContext: 'Could not create canvas context',
   warnReadTheme: 'Could not read the theme setting',
   warnSaveTheme: 'Could not save the theme setting',

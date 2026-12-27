@@ -57,6 +57,23 @@ export function hasMaskContent(mask: HTMLCanvasElement): boolean {
 }
 
 /**
+ * Fraction of ROI pixels counted as repaint (alpha above the threshold).
+ * Used to reject oversized selections: once the mask fills the packed LaMa
+ * input, the zeroed pixels leave the model no visible context and the output
+ * collapses into a dark smear instead of a plausible fill.
+ */
+export function maskCoverageRatio(roiMask: ImageData): number {
+  const area = roiMask.width * roiMask.height;
+  if (!area) return 0;
+  let masked = 0;
+  const data = roiMask.data;
+  for (let i = 0; i < area; i += 1) {
+    if (data[i * 4 + 3] > ALPHA_THRESHOLD) masked += 1;
+  }
+  return masked / area;
+}
+
+/**
  * Expands the mask bounds into a square region of interest with enough
  * surrounding context for LaMa to hallucinate a plausible fill.
  */

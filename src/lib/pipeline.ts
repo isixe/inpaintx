@@ -1,8 +1,18 @@
 import { MODEL_INPUT_SIZE, type ModelDescriptor } from './config';
 import { t } from './i18n';
 import type { Inpainter } from './inpainter';
-import { buildModelTensors, composeResult, computeRoi, getMaskBounds } from './mask';
+import { buildModelTensors, composeResult, computeRoi, getMaskBounds, maskCoverageRatio } from './mask';
 import type { InpaintOutcome } from './types';
+
+/**
+ * Packed LaMa zeroes every repainted pixel, so once the mask fills most of the
+ * ROI the model runs without visible context and the output collapses to a
+ * dark smear. Measured on the shipped exports: coverage up to ~80% still fills
+ * plausibly, ~97% visibly degrades, ~100% turns near-black; real photos decay
+ * earlier than the synthetic probe, so the limit is set at 85%. Runs above
+ * this ratio are rejected with a hint to switch models.
+ */
+const MAX_PACKED_MASK_COVERAGE = 0.85;
 
 export interface InpaintOptions {
   bitmap: ImageBitmap;
@@ -45,6 +55,16 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
 
   const roiPixels = roiCtx.getImageData(0, 0, size, size);
   const roiMask = maskCtx.getImageData(0, 0, size, size);
+
+  // Only the packed layout zeroes masked pixels; the other input kinds keep
+  // the image intact under the mask, so they survive full-coverage selections.
+  if (model.input === 'lama-packed') {
+    const coverage = maskCoverageRatio(roiMask);
+    if (coverage > MAX_PACKED_MASK_COVERAGE) {
+      throw new Error(t('errMaskTooLarge', { percent: Math.round(coverage * 100) }));
+    }
+  }
+
   const tensors = buildModelTensors(roiPixels, roiMask, size, model.input);
 
   onStage?.('inference');

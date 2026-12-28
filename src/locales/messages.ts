@@ -16,8 +16,6 @@ const zh = {
   themeToDark: '切换到黑夜模式',
   copied: '已复制',
   copyLog: '复制日志',
-  errorLogTitle: '错误日志',
-  closeErrorLog: '关闭错误日志',
 
   toolPan: '平移视图',
   toolBrush: '画笔 · 涂抹要修复的区域',
@@ -337,8 +335,6 @@ const en: Record<MessageKey, string> = {
   themeToDark: 'Switch to dark mode',
   copied: 'Copied',
   copyLog: 'Copy log',
-  errorLogTitle: 'Error log',
-  closeErrorLog: 'Close error log',
 
   toolPan: 'Pan view',
   toolBrush: 'Brush · Paint the area to inpaint',

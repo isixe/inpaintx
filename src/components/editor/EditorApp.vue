@@ -27,7 +27,6 @@ import ModeToggle from '@/components/editor/ModeToggle.vue';
 import SidePanel from '@/components/editor/SidePanel.vue';
 import ToolRail from '@/components/editor/ToolRail.vue';
 import CanvasStage from '@/components/editor/CanvasStage.vue';
-import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import { cn } from '@/lib/cn';
 import {
   ACCEPTED_IMAGE_TYPES,
@@ -39,7 +38,7 @@ import {
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
 import { batchConcurrency, clampBatchConcurrency, initBatchConcurrency } from '@/lib/concurrency';
 import { editMode, setEditMode } from '@/lib/edit-mode';
-import { errorMessage, formatErrorLog } from '@/lib/error-log';
+import { errorMessage } from '@/lib/error-log';
 import { initLocale, t } from '@/lib/i18n';
 import {
   canvasToBlob,
@@ -184,7 +183,6 @@ const dragActive = ref(false);
 const loadingImage = ref(false);
 
 const toast = refAutoReset<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null, 4200);
-const errorLog = ref<string | null>(null);
 let modelPromise: Promise<void> | null = null;
 let modelAbort: AbortController | null = null;
 let modelToken = 0;
@@ -313,7 +311,6 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
 
   modelStatus.state = 'loading';
   modelStatus.error = null;
-  errorLog.value = null;
   modelStatus.source = null;
   modelStatus.bytes = 0;
   modelStatus.cached = false;
@@ -360,7 +357,6 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
     if (token !== modelToken) return;
     modelStatus.state = 'error';
     modelStatus.error = errorMessage(error);
-    errorLog.value = formatErrorLog(error, t('errModelLoad'));
     throw error;
   } finally {
     if (token === modelToken) modelAbort = null;
@@ -509,7 +505,6 @@ async function handleFiles(files: File[]) {
           previewUrl,
         });
       } catch (error) {
-        errorLog.value = formatErrorLog(error, t('errOpenImage'));
         showToast(t('toastOpenImageFailed', { error: errorMessage(error) }), 'error');
       }
     }
@@ -901,7 +896,6 @@ async function downloadSelected() {
       // Small gap so browsers do not swallow rapid consecutive downloads.
       await new Promise((resolve) => window.setTimeout(resolve, 150));
     } catch (error) {
-      errorLog.value = formatErrorLog(error, t('errExportFailed'));
       showToast(t('toastExportFailed', { error: errorMessage(error) }), 'error');
     }
   }
@@ -916,7 +910,6 @@ async function downloadSingleItem(item: BatchItem) {
     downloadBlob(blob, exportFilename(item));
     showToast(t('toastExported', { size: formatBytes(blob.size) }), 'success');
   } catch (error) {
-    errorLog.value = formatErrorLog(error, t('errExportFailed'));
     showToast(t('toastExportFailed', { error: errorMessage(error) }), 'error');
   }
 }
@@ -1046,7 +1039,6 @@ async function handleProcess() {
   if (result.ok) {
     showToast(t('toastProcessSuccess', { seconds: (result.ms / 1000).toFixed(1) }), 'success');
   } else {
-    errorLog.value = formatErrorLog(result.error, t('errInpaintFailed'));
     showToast(t('toastInpaintFailed', { error: errorMessage(result.error) }), 'error');
   }
 }
@@ -1096,14 +1088,11 @@ async function handleProcessAll() {
       showToast(t('toastBatchProcessSuccess', { count: results.length }), 'success');
     } else if (failures.length === results.length) {
       const first = failures[0].error;
-      errorLog.value = formatErrorLog(first, t('errInpaintFailed'));
       showToast(
         t('toastBatchProcessFailed', { count: failures.length, error: errorMessage(first) }),
         'error',
       );
     } else {
-      const first = failures[0].error;
-      errorLog.value = formatErrorLog(first, t('errInpaintFailed'));
       showToast(
         t('toastBatchProcessPartial', {
           done: results.length - failures.length,
@@ -1173,7 +1162,6 @@ async function exportResult(): Promise<boolean> {
     showToast(t('toastExported', { size: formatBytes(blob.size) }), 'success');
     return true;
   } catch (error) {
-    errorLog.value = formatErrorLog(error, t('errExportFailed'));
     showToast(t('toastExportFailed', { error: errorMessage(error) }), 'error');
     return false;
   }
@@ -1785,8 +1773,6 @@ onBeforeUnmount(() => {
         <p class="text-xs text-muted-foreground">PNG · JPEG · WebP · AVIF</p>
       </div>
     </div>
-
-    <ErrorLogPanel :log="errorLog" @close="errorLog = null" />
 
     <div class="pointer-events-none fixed inset-x-0 top-16 z-[90] flex justify-center px-4">
       <Transition

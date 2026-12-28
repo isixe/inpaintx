@@ -30,7 +30,6 @@ import {
 } from '@lucide/vue';
 import AppHeader from '@/components/AppHeader.vue';
 import Button from '@/components/ui/Button.vue';
-import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
@@ -43,10 +42,18 @@ import {
   maxBatchConcurrency,
   setBatchConcurrency,
 } from '@/lib/concurrency';
-import { ALL_MODELS, MODEL_CATEGORIES, type ModelCategoryId, type ModelDescriptor } from '@/lib/config';
+import {
+  ALL_MODELS,
+  MODEL_CATEGORIES,
+  REGION_MODELS,
+  type ModelCategoryId,
+  type ModelDescKey,
+  type ModelDescriptor,
+  type RegionModelDescriptor,
+} from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { setEditMode } from '@/lib/edit-mode';
-import { errorMessage, formatErrorLog } from '@/lib/error-log';
+import { errorMessage } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
 import { initLocale, t } from '@/lib/i18n';
 import {
@@ -173,6 +180,81 @@ const activeModelGroups = computed(
 );
 const isInpaintCategory = computed(() => activeModelCategory.value === 'inpaint');
 
+/**
+ * A single settings model card. Inpainting categories render one card per
+ * model file; the segment category renders one card per whole region model
+ * (e.g. MobileSAM bundles an encoder and a decoder that download together).
+ */
+interface SettingsModelCard {
+  key: string;
+  label: string;
+  descKey: ModelDescKey;
+  /** Model files that make up the card; one for inpainting, several for region. */
+  files: ModelDescriptor[];
+  selected: boolean;
+  cached: boolean;
+  downloading: boolean;
+  loaded: number;
+  total: number;
+  bytes: number;
+  expectedBytes: number;
+  isRegion: boolean;
+  isDefaultModel: boolean;
+}
+
+const regionModelsByGroupId = new Map(REGION_MODELS.map((region) => [region.id, region]));
+
+function buildInpaintCard(model: ModelDescriptor): SettingsModelCard {
+  const task = modelTasks[model.id];
+  return {
+    key: model.id,
+    label: model.label,
+    descKey: model.descKey,
+    files: [model],
+    selected: model.id === selectedModelId.value,
+    cached: task.cached,
+    downloading: task.status === 'downloading',
+    loaded: task.loaded,
+    total: task.total,
+    bytes: task.bytes,
+    expectedBytes: model.expectedBytes,
+    isRegion: false,
+    isDefaultModel: model.id === defaultModelId.value,
+  };
+}
+
+function buildRegionCard(region: RegionModelDescriptor): SettingsModelCard {
+  const tasks = region.models.map((file) => modelTasks[file.id]);
+  return {
+    key: region.id,
+    label: region.label,
+    descKey: region.descKey,
+    files: region.models,
+    selected: region.id === selectedRegionModelId.value,
+    cached: tasks.every((task) => task.cached),
+    downloading: tasks.some((task) => task.status === 'downloading'),
+    loaded: tasks.reduce((sum, task) => sum + task.loaded, 0),
+    total: tasks.reduce((sum, task) => sum + task.total, 0),
+    bytes: tasks.reduce((sum, task) => sum + task.bytes, 0),
+    expectedBytes: region.expectedBytes,
+    isRegion: true,
+    isDefaultModel: false,
+  };
+}
+
+const activeModelCards = computed(() =>
+  activeModelGroups.value.map((group) => {
+    const region = regionModelsByGroupId.get(group.id);
+    const cards = region ? [buildRegionCard(region)] : group.models.map(buildInpaintCard);
+    return { group, cards };
+  }),
+);
+
+function cardProgressPercent(card: SettingsModelCard): number {
+  if (!card.total) return 0;
+  return Math.min(100, Math.round((card.loaded / card.total) * 100));
+}
+
 function modelCategoryLabel(id: ModelCategoryId): string {
   return id === 'inpaint' ? t('modelTabInpaint') : t('modelTabSegment');
 }
@@ -196,7 +278,6 @@ const anyDownloading = computed(() =>
 );
 
 const toast = refAutoReset<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null, 4200);
-const errorLog = ref<string | null>(null);
 
 const downloadControllers = new Map<string, AbortController>();
 
@@ -231,11 +312,6 @@ async function refreshCacheInfo() {
       }
     }),
   );
-}
-
-function progressPercent(task: ModelTask): number {
-  if (!task.total) return 0;
-  return Math.min(100, Math.round((task.loaded / task.total) * 100));
 }
 
 /** Re-checked as a predicate so reactive updates during awaits are not narrowed away. */
@@ -303,25 +379,17 @@ function handleConcurrencyChange(value: number) {
   showToast(t('toastConcurrencySet', { count: batchConcurrency.value }), 'success');
 }
 
-function isModelCardSelected(model: ModelDescriptor, groupId: string): boolean {
-  return isInpaintCategory.value
-    ? model.id === selectedModelId.value
-    : groupId === selectedRegionModelId.value;
-}
-
-function handleModelCardSelect(model: ModelDescriptor, groupId: string) {
-  if (modelTasks[model.id].status === 'downloading') return;
-  if (isInpaintCategory.value) {
-    if (selectedModelId.value !== model.id) {
-      selectedModelId.value = model.id;
-      persistSelectedModelId(model.id);
-    }
-  } else {
-    if (selectedRegionModelId.value !== groupId) {
-      selectedRegionModelId.value = groupId;
-      persistSelectedRegionModelId(groupId);
+function handleCardSelect(card: SettingsModelCard) {
+  if (card.downloading) return;
+  if (card.isRegion) {
+    if (selectedRegionModelId.value !== card.key) {
+      selectedRegionModelId.value = card.key;
+      persistSelectedRegionModelId(card.key);
     }
     setEditMode('region');
+  } else if (selectedModelId.value !== card.files[0].id) {
+    selectedModelId.value = card.files[0].id;
+    persistSelectedModelId(card.files[0].id);
   }
   navigate('/');
 }
@@ -343,7 +411,6 @@ async function handleDownloadModel(model: ModelDescriptor) {
   task.total = model.expectedBytes;
   task.error = null;
   task.source = null;
-  errorLog.value = null;
 
   try {
     const result = await loadModelBuffer({
@@ -391,7 +458,6 @@ async function handleDownloadModel(model: ModelDescriptor) {
     }
     task.status = 'error';
     task.error = errorMessage(error);
-    errorLog.value = formatErrorLog(error, t('errDownloadModel', { label: model.label }));
     showToast(t('toastModelDownloadFailed', { error: task.error }), 'error');
   } finally {
     if (downloadControllers.get(model.id) === controller) {
@@ -400,7 +466,13 @@ async function handleDownloadModel(model: ModelDescriptor) {
   }
 }
 
-function handleCardDownload(model: ModelDescriptor) {
+function handleCardDownload(card: SettingsModelCard) {
+  if (card.isRegion) {
+    const region = regionModelsByGroupId.get(card.key);
+    if (region) void handleDownloadRegionModel(region);
+    return;
+  }
+  const model = card.files[0];
   const task = modelTasks[model.id];
   if (task.status === 'downloading') return;
   if (task.cached) {
@@ -408,6 +480,120 @@ function handleCardDownload(model: ModelDescriptor) {
     return;
   }
   void handleDownloadModel(model);
+}
+
+async function handleCardDelete(card: SettingsModelCard) {
+  if (card.isRegion) {
+    const region = regionModelsByGroupId.get(card.key);
+    if (region) await handleDeleteRegionModel(region);
+    return;
+  }
+  await handleDeleteModel(card.files[0]);
+}
+
+/**
+ * Downloads every file of a region model together so the encoder and decoder
+ * land as one unit, mirroring how the SAM worker always loads them together.
+ */
+async function handleDownloadRegionModel(region: RegionModelDescriptor) {
+  const tasks = region.models.map((file) => modelTasks[file.id]);
+  if (tasks.some((task) => task.status === 'downloading')) return;
+  if (tasks.every((task) => task.cached)) {
+    showToast(t('toastAlreadyCached', { label: region.label }), 'info');
+    return;
+  }
+
+  const controller = new AbortController();
+  downloadControllers.set(region.id, controller);
+
+  tasks.forEach((task, index) => {
+    task.status = 'downloading';
+    task.loaded = 0;
+    task.total = region.models[index].expectedBytes;
+    task.error = null;
+    task.source = null;
+  });
+
+  try {
+    const results = await Promise.all(
+      region.models.map((file) =>
+        loadModelBuffer({
+          model: file,
+          signal: controller.signal,
+          onProgress: (loaded, total) => {
+            if (downloadControllers.get(region.id) !== controller) return;
+            const task = modelTasks[file.id];
+            task.loaded = loaded;
+            task.total = total || file.expectedBytes;
+          },
+        }),
+      ),
+    );
+    if (downloadControllers.get(region.id) !== controller) return;
+
+    if (results.every((result) => result.cached)) {
+      results.forEach((result, index) => {
+        const task = modelTasks[region.models[index].id];
+        task.loaded = result.buffer.byteLength;
+        task.total = result.buffer.byteLength;
+        task.bytes = result.buffer.byteLength;
+        task.source = result.source;
+        task.cached = true;
+        task.status = 'done';
+        task.error = null;
+      });
+      const totalBytes = results.reduce((sum, result) => sum + result.buffer.byteLength, 0);
+      showToast(t('toastModelDownloaded', { label: region.label, size: formatBytes(totalBytes) }), 'success');
+    } else {
+      results.forEach((result, index) => {
+        if (result.cached) return;
+        const task = modelTasks[region.models[index].id];
+        task.status = 'error';
+        task.cached = false;
+        task.bytes = 0;
+        task.loaded = 0;
+        task.total = region.models[index].expectedBytes;
+        task.error = t('errCacheWriteFailed');
+      });
+      showToast(t('toastCacheWriteFailed', { label: region.label }), 'error');
+    }
+  } catch (error) {
+    if (downloadControllers.get(region.id) !== controller) return;
+    if (controller.signal.aborted) {
+      tasks.forEach((task, index) => {
+        task.status = task.cached ? 'done' : 'idle';
+        task.loaded = task.cached ? task.bytes : 0;
+        task.total = task.cached ? task.bytes : region.models[index].expectedBytes;
+      });
+      return;
+    }
+    const message = errorMessage(error);
+    tasks.forEach((task) => {
+      task.status = 'error';
+      task.error = message;
+    });
+    showToast(t('toastModelDownloadFailed', { error: message }), 'error');
+  } finally {
+    if (downloadControllers.get(region.id) === controller) {
+      downloadControllers.delete(region.id);
+    }
+  }
+}
+
+async function handleDeleteRegionModel(region: RegionModelDescriptor) {
+  const tasks = region.models.map((file) => modelTasks[file.id]);
+  if (!tasks.every((task) => task.cached) || tasks.some((task) => task.status === 'downloading')) {
+    return;
+  }
+  try {
+    await Promise.all(region.models.map((file) => clearCachedModel(file)));
+    region.models.forEach((file) => {
+      Object.assign(modelTasks[file.id], createTask(file));
+    });
+    showToast(t('toastModelsDeleted', { count: region.models.length }), 'info');
+  } catch (error) {
+    showToast(t('toastClearCacheFailed', { error: errorMessage(error) }), 'error');
+  }
 }
 
 async function handleDeleteModel(model: ModelDescriptor) {
@@ -418,7 +604,7 @@ async function handleDeleteModel(model: ModelDescriptor) {
     Object.assign(modelTasks[model.id], createTask(model));
     showToast(t('toastModelsDeleted', { count: 1 }), 'info');
   } catch (error) {
-    errorLog.value = formatErrorLog(error, t('errClearCacheFor', { label: model.label }));
+    showToast(t('toastClearCacheFailed', { error: errorMessage(error) }), 'error');
   }
 }
 
@@ -432,7 +618,6 @@ async function handleClearCache() {
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
       failed += 1;
-      errorLog.value = formatErrorLog(result.reason, t('errClearCacheFor', { label: targets[index].label }));
       return;
     }
     const model = targets[index];
@@ -589,7 +774,7 @@ onBeforeUnmount(() => {
               </div>
 
               <section
-                v-for="group in activeModelGroups"
+                v-for="{ group, cards } in activeModelCards"
                 :key="group.id"
                 class="mt-3 mb-2 first:mt-0 last:mb-0"
               >
@@ -612,96 +797,74 @@ onBeforeUnmount(() => {
                 </h3>
                 <ul v-show="!collapsedModelGroups.has(group.id)" class="mt-2 space-y-2.5">
                   <li
-                    v-for="model in group.models"
-                    :key="model.id"
+                    v-for="card in cards"
+                    :key="card.key"
                     class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
                     :class="
-                      isModelCardSelected(model, group.id)
+                      card.selected
                         ? 'border-primary/60 ring-1 ring-primary/30'
                         : 'border-border/70 hover:border-border'
                     "
-                    @click="handleModelCardSelect(model, group.id)"
+                    @click="handleCardSelect(card)"
                   >
                     <div class="min-w-0 flex-1">
-                      <span class="block text-[15px] font-medium text-foreground">{{ model.label }}</span>
+                      <span class="block text-[15px] font-medium text-foreground">{{ card.label }}</span>
                       <span class="mt-1 block text-[12px] leading-relaxed text-muted-foreground">
-                        {{ t(model.descKey) }}
+                        {{ t(card.descKey) }}
                       </span>
                       <div
-                        v-if="modelTasks[model.id].status === 'downloading'"
+                        v-if="card.downloading"
                         class="mt-2.5 space-y-1"
                         role="progressbar"
-                        :aria-label="t('downloadProgressAria', { label: model.label })"
+                        :aria-label="t('downloadProgressAria', { label: card.label })"
                         aria-valuemin="0"
                         aria-valuemax="100"
-                        :aria-valuenow="progressPercent(modelTasks[model.id])"
+                        :aria-valuenow="cardProgressPercent(card)"
                       >
                         <div
                           class="flex items-center justify-between gap-2 text-[12px] text-muted-foreground"
                         >
                           <span class="tabular">
-                            {{ formatBytes(modelTasks[model.id].loaded) }} /
-                            {{ formatBytes(modelTasks[model.id].total) }}
+                            {{ formatBytes(card.loaded) }} / {{ formatBytes(card.total) }}
                           </span>
                           <span class="font-medium tabular text-foreground">
-                            {{ progressPercent(modelTasks[model.id]) }}%
+                            {{ cardProgressPercent(card) }}%
                           </span>
                         </div>
                         <div class="h-1.5 overflow-hidden rounded-full bg-muted">
                           <div
                             class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
                             :style="{
-                              width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
+                              width: `${Math.max(2, cardProgressPercent(card))}%`,
                             }"
                           />
                         </div>
                       </div>
                       <p v-else class="mt-2 text-[12px] text-muted-foreground">
-                        {{
-                          formatBytes(
-                            modelTasks[model.id].cached ? modelTasks[model.id].bytes : model.expectedBytes,
-                          )
-                        }}
+                        {{ formatBytes(card.cached ? card.bytes : card.expectedBytes) }}
                       </p>
                     </div>
-                    <CircleCheck
-                      v-if="modelTasks[model.id].cached"
-                      class="size-4 shrink-0 text-success"
-                      aria-hidden="true"
-                    />
+                    <CircleCheck v-if="card.cached" class="size-4 shrink-0 text-success" aria-hidden="true" />
                     <div class="flex shrink-0 items-center gap-0.5">
                       <button
                         type="button"
                         class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                        :disabled="modelTasks[model.id].status === 'downloading'"
-                        :title="
-                          modelTasks[model.id].cached
-                            ? t('reload')
-                            : t('modelDownload', { label: model.label })
-                        "
-                        :aria-label="
-                          modelTasks[model.id].cached
-                            ? t('reload')
-                            : t('modelDownload', { label: model.label })
-                        "
-                        @click.stop="handleCardDownload(model)"
+                        :disabled="card.downloading"
+                        :title="card.cached ? t('reload') : t('modelDownload', { label: card.label })"
+                        :aria-label="card.cached ? t('reload') : t('modelDownload', { label: card.label })"
+                        @click.stop="handleCardDownload(card)"
                       >
-                        <LoaderCircle
-                          v-if="modelTasks[model.id].status === 'downloading'"
-                          class="size-3.5 animate-spin"
-                        />
-                        <RefreshCw v-else-if="modelTasks[model.id].cached" class="size-3.5" />
+                        <LoaderCircle v-if="card.downloading" class="size-3.5 animate-spin" />
+                        <RefreshCw v-else-if="card.cached" class="size-3.5" />
                         <Download v-else class="size-3.5" />
                       </button>
                       <button
                         type="button"
                         class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                        :disabled="
-                          !modelTasks[model.id].cached || modelTasks[model.id].status === 'downloading'
-                        "
-                        :title="t('modelDelete', { label: model.label })"
-                        :aria-label="t('modelDelete', { label: model.label })"
-                        @click.stop="handleDeleteModel(model)"
+                        :disabled="!card.cached || card.downloading"
+                        :title="t('modelDelete', { label: card.label })"
+                        :aria-label="t('modelDelete', { label: card.label })"
+                        @click.stop="handleCardDelete(card)"
                       >
                         <Trash class="size-3.5" />
                       </button>
@@ -710,16 +873,14 @@ onBeforeUnmount(() => {
                         type="button"
                         class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                         :class="
-                          model.id === defaultModelId
-                            ? 'text-primary'
-                            : 'text-muted-foreground hover:text-foreground'
+                          card.isDefaultModel ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
                         "
-                        :aria-pressed="model.id === defaultModelId"
-                        :aria-label="t('setDefaultModel', { label: model.label })"
-                        :title="t('setDefaultModel', { label: model.label })"
-                        @click.stop="handleSetDefaultModel(model)"
+                        :aria-pressed="card.isDefaultModel"
+                        :aria-label="t('setDefaultModel', { label: card.label })"
+                        :title="t('setDefaultModel', { label: card.label })"
+                        @click.stop="handleSetDefaultModel(card.files[0])"
                       >
-                        <Pin class="size-3.5" :fill="model.id === defaultModelId ? 'currentColor' : 'none'" />
+                        <Pin class="size-3.5" :fill="card.isDefaultModel ? 'currentColor' : 'none'" />
                       </button>
                     </div>
                   </li>
@@ -1115,8 +1276,6 @@ onBeforeUnmount(() => {
         </main>
       </div>
     </div>
-
-    <ErrorLogPanel :log="errorLog" @close="errorLog = null" />
 
     <div class="pointer-events-none fixed inset-x-0 top-16 z-[90] flex justify-center px-4">
       <Transition

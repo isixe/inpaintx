@@ -10,6 +10,7 @@
 import type { ModelGroupDescriptor } from '../lib/config';
 
 const HF_SAM_BASE = 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main';
+const MS_SAM_BASE = 'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master';
 
 export const MODEL_GROUPS: ModelGroupDescriptor[] = [
   {
@@ -91,7 +92,7 @@ export const SAM_MODEL_GROUP: ModelGroupDescriptor = {
       input: 'image-mask-f32',
       descKey: 'modelDescSamEncoder',
       sources: `${HF_SAM_BASE}/mobile_sam_encoder.onnx`,
-      mirrors: [],
+      mirrors: [`${MS_SAM_BASE}/mobile_sam_encoder.onnx`],
     },
     {
       id: 'sam-decoder',
@@ -102,7 +103,7 @@ export const SAM_MODEL_GROUP: ModelGroupDescriptor = {
       input: 'image-mask-f32',
       descKey: 'modelDescSamDecoder',
       sources: `${HF_SAM_BASE}/mobile_sam_decoder.onnx`,
-      mirrors: [],
+      mirrors: [`${MS_SAM_BASE}/mobile_sam_decoder.onnx`],
     },
   ],
 };

@@ -57,20 +57,74 @@ export function hasMaskContent(mask: HTMLCanvasElement): boolean {
 }
 
 /**
- * Fraction of ROI pixels counted as repaint (alpha above the threshold).
- * Used to reject oversized selections: once the mask fills the packed LaMa
- * input, the zeroed pixels leave the model no visible context and the output
- * collapses into a dark smear instead of a plausible fill.
+ * Returns a full-resolution copy of the mask where every pixel above the
+ * alpha threshold is opaque white. This normalizes the binary region masks
+ * and antialiased brush strokes to the same mask representation before ROI
+ * and bounds are derived, so the same effective selection behaves identically
+ * in both edit modes.
  */
-export function maskCoverageRatio(roiMask: ImageData): number {
-  const area = roiMask.width * roiMask.height;
-  if (!area) return 0;
-  let masked = 0;
-  const data = roiMask.data;
-  for (let i = 0; i < area; i += 1) {
-    if (data[i * 4 + 3] > ALPHA_THRESHOLD) masked += 1;
+export function binarizeMaskCanvas(mask: HTMLCanvasElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, mask.width);
+  canvas.height = Math.max(1, mask.height);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return canvas;
+
+  ctx.drawImage(mask, 0, 0);
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const data = image.data;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] > ALPHA_THRESHOLD) {
+      data[i] = 255;
+      data[i + 1] = 255;
+      data[i + 2] = 255;
+      data[i + 3] = 255;
+    } else {
+      data[i] = 0;
+      data[i + 1] = 0;
+      data[i + 2] = 0;
+      data[i + 3] = 0;
+    }
   }
-  return masked / area;
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+/**
+ * Fraction of masked pixels in the final solid ROI mask. Used to reject
+ * oversized selections: once the mask fills the packed LaMa input, the zeroed
+ * pixels leave the model no visible context and the output collapses into a
+ * dark smear instead of a plausible fill.
+ */
+export function maskCoverageRatio(solidMask: Uint8Array): number {
+  if (!solidMask.length) return 0;
+  let masked = 0;
+  for (let i = 0; i < solidMask.length; i += 1) {
+    if (solidMask[i] === 1) masked += 1;
+  }
+  return masked / solidMask.length;
+}
+
+/** Draws the 1-pixel repaint mask as an opaque white canvas for compositing. */
+export function createSolidMaskCanvas(solidMask: Uint8Array, size: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  const image = new ImageData(size, size);
+  const data = image.data;
+  for (let i = 0; i < solidMask.length && i < size * size; i += 1) {
+    if (solidMask[i] !== 1) continue;
+    const base = i * 4;
+    data[base] = 255;
+    data[base + 1] = 255;
+    data[base + 2] = 255;
+    data[base + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
 }
 
 /**
@@ -96,32 +150,41 @@ export function computeRoi(bounds: Rect, imageWidth: number, imageHeight: number
 }
 
 /**
- * Soft alpha ramp derived from the painted mask. It is used as a
+ * Soft alpha ramp derived from the final solid ROI mask. It is used as a
  * destination-in clip so the inpainted patch fades into the original.
  */
-export function createFeatherMask(mask: HTMLCanvasElement, roi: Rect, featherPx: number): HTMLCanvasElement {
+export function createFeatherMask(
+  solidMask: HTMLCanvasElement,
+  width: number,
+  height: number,
+  featherPx: number,
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, roi.w);
-  canvas.height = Math.max(1, roi.h);
+  canvas.width = Math.max(1, width);
+  canvas.height = Math.max(1, height);
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
   if (featherPx > 0) {
     ctx.filter = `blur(${featherPx}px)`;
   }
-  ctx.drawImage(mask, roi.x, roi.y, roi.w, roi.h, 0, 0, roi.w, roi.h);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(solidMask, 0, 0, solidMask.width, solidMask.height, 0, 0, canvas.width, canvas.height);
   ctx.filter = 'none';
   return canvas;
 }
 
 /**
  * Converts the inpainted 512x512 RGBA output into a feathered patch and
- * composites it onto a copy of the original image.
+ * composites it onto a copy of the original image. The same solid mask used
+ * for inference also clips the output, so region and brush selections with
+ * the same resulting mask composite identically.
  */
 export function composeResult(
   original: ImageBitmap | HTMLCanvasElement,
   patch512: HTMLCanvasElement,
-  mask: HTMLCanvasElement,
+  solidMask: HTMLCanvasElement,
   roi: Rect,
   imageWidth: number,
   imageHeight: number,
@@ -135,7 +198,7 @@ export function composeResult(
     patchCtx.imageSmoothingEnabled = true;
     patchCtx.imageSmoothingQuality = 'high';
     patchCtx.drawImage(patch512, 0, 0, 512, 512, 0, 0, roi.w, roi.h);
-    const feather = createFeatherMask(mask, roi, featherPx);
+    const feather = createFeatherMask(solidMask, roi.w, roi.h, featherPx);
     patchCtx.globalCompositeOperation = 'destination-in';
     patchCtx.drawImage(feather, 0, 0);
     patchCtx.globalCompositeOperation = 'source-over';
@@ -219,13 +282,11 @@ export function buildSolidMask(maskData: Uint8ClampedArray, size: number): Uint8
  */
 export function buildModelTensors(
   roiPixels: ImageData,
-  roiMask: ImageData,
-  size: number,
+  solidMask: Uint8Array,
   kind: ModelInputKind,
 ): ModelTensors {
-  const area = size * size;
+  const area = solidMask.length;
   const rgb = roiPixels.data;
-  const solidMask = buildSolidMask(roiMask.data, size);
 
   if (kind === 'image-mask-u8') {
     const image = new Uint8Array(3 * area);

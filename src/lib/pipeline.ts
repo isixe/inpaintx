@@ -1,7 +1,16 @@
 import { MODEL_INPUT_SIZE, type ModelDescriptor } from './config';
 import { t } from './i18n';
 import type { Inpainter } from './inpainter';
-import { buildModelTensors, composeResult, computeRoi, getMaskBounds, maskCoverageRatio } from './mask';
+import {
+  binarizeMaskCanvas,
+  buildModelTensors,
+  buildSolidMask,
+  composeResult,
+  computeRoi,
+  createSolidMaskCanvas,
+  getMaskBounds,
+  maskCoverageRatio,
+} from './mask';
 import type { InpaintOutcome } from './types';
 
 /**
@@ -27,7 +36,8 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   const { bitmap, maskCanvas, inpainter, model, onStage } = options;
   const size = model.inputSize ?? MODEL_INPUT_SIZE;
 
-  const bounds = getMaskBounds(maskCanvas);
+  const normalizedMask = binarizeMaskCanvas(maskCanvas);
+  const bounds = getMaskBounds(normalizedMask);
   if (!bounds) {
     throw new Error(t('errMaskRequired'));
   }
@@ -51,21 +61,22 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   const maskCtx = mask512.getContext('2d', { willReadFrequently: true });
   if (!maskCtx) throw new Error(t('errCanvasContext'));
   maskCtx.imageSmoothingEnabled = true;
-  maskCtx.drawImage(maskCanvas, roi.x, roi.y, roi.w, roi.h, 0, 0, size, size);
+  maskCtx.drawImage(normalizedMask, roi.x, roi.y, roi.w, roi.h, 0, 0, size, size);
 
   const roiPixels = roiCtx.getImageData(0, 0, size, size);
   const roiMask = maskCtx.getImageData(0, 0, size, size);
+  const solidMask = buildSolidMask(roiMask.data, size);
 
   // Only the packed layout zeroes masked pixels; the other input kinds keep
   // the image intact under the mask, so they survive full-coverage selections.
   if (model.input === 'lama-packed') {
-    const coverage = maskCoverageRatio(roiMask);
+    const coverage = maskCoverageRatio(solidMask);
     if (coverage > MAX_PACKED_MASK_COVERAGE) {
       throw new Error(t('errMaskTooLarge', { percent: Math.round(coverage * 100) }));
     }
   }
 
-  const tensors = buildModelTensors(roiPixels, roiMask, size, model.input);
+  const tensors = buildModelTensors(roiPixels, solidMask, model.input);
 
   onStage?.('inference');
   const { data, ms } = await inpainter.run(tensors, size);
@@ -78,7 +89,8 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   patchCtx.putImageData(new ImageData(data, size, size), 0, 0);
 
   const feather = options.featherPx ?? Math.max(2, Math.round((roi.w / size) * 3));
-  const canvas = composeResult(bitmap, patch512, maskCanvas, roi, bitmap.width, bitmap.height, feather);
+  const solidMaskCanvas = createSolidMaskCanvas(solidMask, size);
+  const canvas = composeResult(bitmap, patch512, solidMaskCanvas, roi, bitmap.width, bitmap.height, feather);
 
   return { canvas, roi, inferenceMs: ms, original: bitmap };
 }

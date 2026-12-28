@@ -1,5 +1,25 @@
 # 更新日志
 
+## v0.1.8
+
+### 中文
+
+- 新增区域识别模式：基于 MobileSAM 点击图片即可选中目标区域，设置页支持按类别选择填充模型与区域检测模型
+- 区域识别选区自动按当前笔刷圆角重涂蒙版，并与手动涂抹共用同一套蒙版归一化、孔洞填充、选区裁剪与羽化合成流程，相同蒙版结果一致
+- 修复过大的选区在打包版 LaMa 模型中产生黑色涂抹的问题，改为给出提示并保留原图
+- 默认启动为涂抹模式，移除错误日志弹窗（出错时仅显示提示消息）
+- 修复撤销/重做修复结果时重置当前缩放和平移的问题
+- 优化区域模式下的模型选择器布局与显示，区域模型命中缓存时不再弹出下载提示
+
+### English
+
+- Added region detection mode: click an image to select a target region with MobileSAM; settings now group inpainting and region detection models by category
+- Region selections are automatically repainted into the mask with the current round brush and share the same normalization, hole filling, ROI cropping, and feathered compositing pipeline as manual brush strokes, so identical masks produce identical results
+- Fixed oversized selections producing black smears with packed LaMa models; the app now shows a hint and keeps the original image
+- The editor now defaults to paint mode, and the error log popup has been removed in favor of toast messages
+- Fixed undo/redo of inpainted results resetting the current zoom and pan
+- Improved the model picker layout and visibility in region mode, and cached region models no longer show the download notice
+
 ## v0.1.7
 
 ### 中文

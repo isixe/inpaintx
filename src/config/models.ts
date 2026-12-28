@@ -4,13 +4,19 @@
  *
  * Inpainting models are organized into family groups (LaMa, MI-GAN, …) that
  * surface as section headings in the model pickers; the flat `MODELS` list is
- * derived from these groups in `src/lib/config.ts`. The MobileSAM group lists
- * the region detection models shown on their own tab in settings.
+ * derived from these groups in `src/lib/config.ts`. The region detection
+ * groups list the click-to-segment models shown on their own tab in settings.
  */
 import type { ModelGroupDescriptor } from '../lib/config';
 
 const HF_SAM_BASE = 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main';
 const MS_SAM_BASE = 'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master';
+const HF_EDGE_SAM_BASE = 'https://huggingface.co/tonyyang2000/EdgeSAM/resolve/main';
+const HF_SLIM_SAM_BASE = 'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx';
+const HF_EFFICIENT_SAM_BASE = 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main';
+const HF_SAM2_BASE = 'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx';
+// New region model files are uploaded alongside MobileSAM in the same repo.
+const MS_REGION_SAM_BASE = MS_SAM_BASE;
 
 export const MODEL_GROUPS: ModelGroupDescriptor[] = [
   {
@@ -75,35 +81,192 @@ export const MODEL_GROUPS: ModelGroupDescriptor[] = [
 ];
 
 /**
- * Region segmentation models (MobileSAM click-to-detect). Their `input` field
- * is a placeholder to satisfy `ModelDescriptor`; the SAM worker has its own
- * tensor protocol (see `src/lib/sam.ts`).
+ * Region segmentation models (click-to-detect). Their `input` field is a
+ * placeholder to satisfy `ModelDescriptor`; the SAM worker has its own tensor
+ * protocol keyed by the group `kind` (see `src/workers/sam.worker.ts`).
  */
-export const SAM_MODEL_GROUP: ModelGroupDescriptor = {
-  id: 'mobilesam',
-  label: 'MobileSAM',
-  models: [
-    {
-      id: 'sam-encoder',
-      label: 'MobileSAM · Encoder',
-      name: 'mobile_sam_encoder.onnx',
-      inputSize: 1024,
-      expectedBytes: 28_016_162,
-      input: 'image-mask-f32',
-      descKey: 'modelDescSamEncoder',
-      sources: `${HF_SAM_BASE}/mobile_sam_encoder.onnx`,
-      mirrors: [`${MS_SAM_BASE}/mobile_sam_encoder.onnx`],
-    },
-    {
-      id: 'sam-decoder',
-      label: 'MobileSAM · Decoder',
-      name: 'mobile_sam_decoder.onnx',
-      inputSize: 1024,
-      expectedBytes: 16_500_644,
-      input: 'image-mask-f32',
-      descKey: 'modelDescSamDecoder',
-      sources: `${HF_SAM_BASE}/mobile_sam_decoder.onnx`,
-      mirrors: [`${MS_SAM_BASE}/mobile_sam_decoder.onnx`],
-    },
-  ],
-};
+export const SAM_MODEL_GROUPS: ModelGroupDescriptor[] = [
+  {
+    id: 'mobilesam',
+    label: 'MobileSAM',
+    kind: 'mobilesam',
+    descKey: 'modelDescSamRegion',
+    models: [
+      {
+        id: 'sam-encoder',
+        label: 'MobileSAM · Encoder',
+        name: 'mobile_sam_encoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 28_016_162,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamEncoder',
+        sources: `${HF_SAM_BASE}/mobile_sam_encoder.onnx`,
+        mirrors: [`${MS_SAM_BASE}/mobile_sam_encoder.onnx`],
+      },
+      {
+        id: 'sam-decoder',
+        label: 'MobileSAM · Decoder',
+        name: 'mobile_sam_decoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 16_500_644,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamDecoder',
+        sources: `${HF_SAM_BASE}/mobile_sam_decoder.onnx`,
+        mirrors: [`${MS_SAM_BASE}/mobile_sam_decoder.onnx`],
+      },
+    ],
+  },
+  {
+    id: 'edgesam',
+    label: 'EdgeSAM 3×',
+    kind: 'edgesam',
+    descKey: 'modelDescEdgeSam',
+    models: [
+      {
+        id: 'edgesam-encoder',
+        label: 'EdgeSAM 3× · Encoder',
+        name: 'edge_sam_3x_encoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 22_098_300,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamEncoder',
+        sources: `${HF_EDGE_SAM_BASE}/edge_sam_3x_encoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/edge_sam_3x_encoder.onnx`],
+      },
+      {
+        id: 'edgesam-decoder',
+        label: 'EdgeSAM 3× · Decoder',
+        name: 'edge_sam_3x_decoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 15_937_006,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamDecoder',
+        sources: `${HF_EDGE_SAM_BASE}/edge_sam_3x_decoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/edge_sam_3x_decoder.onnx`],
+      },
+    ],
+  },
+  {
+    id: 'slimsam',
+    label: 'SlimSAM-77',
+    kind: 'slimsam',
+    descKey: 'modelDescSlimSam',
+    models: [
+      {
+        id: 'slimsam-encoder',
+        label: 'SlimSAM-77 · Encoder',
+        name: 'slimsam_vision_encoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 23_276_014,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamEncoder',
+        sources: `${HF_SLIM_SAM_BASE}/vision_encoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/slimsam_vision_encoder.onnx`],
+      },
+      {
+        id: 'slimsam-decoder',
+        label: 'SlimSAM-77 · Decoder',
+        name: 'slimsam_prompt_encoder_mask_decoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 16_557_892,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamDecoder',
+        sources: `${HF_SLIM_SAM_BASE}/prompt_encoder_mask_decoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/slimsam_prompt_encoder_mask_decoder.onnx`],
+      },
+    ],
+  },
+  {
+    id: 'efficientsam-ti',
+    label: 'EfficientSAM-Ti',
+    kind: 'efficientsam',
+    descKey: 'modelDescEfficientSamTi',
+    models: [
+      {
+        id: 'efficientsam-ti-encoder',
+        label: 'EfficientSAM-Ti · Encoder',
+        name: 'efficientsam_ti_encoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 24_799_761,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamEncoder',
+        sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_ti_encoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_ti_encoder.onnx`],
+      },
+      {
+        id: 'efficientsam-ti-decoder',
+        label: 'EfficientSAM-Ti · Decoder',
+        name: 'efficientsam_ti_decoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 16_565_728,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamDecoder',
+        sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_ti_decoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_ti_decoder.onnx`],
+      },
+    ],
+  },
+  {
+    id: 'efficientsam-s',
+    label: 'EfficientSAM-S',
+    kind: 'efficientsam',
+    descKey: 'modelDescEfficientSamS',
+    models: [
+      {
+        id: 'efficientsam-s-encoder',
+        label: 'EfficientSAM-S · Encoder',
+        name: 'efficientsam_s_encoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 89_558_337,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamEncoder',
+        sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_s_encoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_s_encoder.onnx`],
+      },
+      {
+        id: 'efficientsam-s-decoder',
+        label: 'EfficientSAM-S · Decoder',
+        name: 'efficientsam_s_decoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 16_565_728,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamDecoder',
+        sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_s_decoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_s_decoder.onnx`],
+      },
+    ],
+  },
+  {
+    id: 'sam2-tiny',
+    label: 'SAM 2.1 Tiny',
+    kind: 'sam2',
+    descKey: 'modelDescSam2Tiny',
+    models: [
+      {
+        id: 'sam2-tiny-encoder',
+        label: 'SAM 2.1 Tiny · Encoder',
+        name: 'sam2_hiera_tiny_encoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 134_261_339,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamEncoder',
+        // The upstream export carries two malformed intermediate value_info
+        // entries that current onnxruntime-web rejects; the mirror has them
+        // stripped (weights unchanged).
+        sources: `${MS_REGION_SAM_BASE}/sam2_hiera_tiny_encoder.onnx`,
+        mirrors: [],
+      },
+      {
+        id: 'sam2-tiny-decoder',
+        label: 'SAM 2.1 Tiny · Decoder',
+        name: 'sam2_hiera_tiny_prompt_encoder_mask_decoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 20_657_357,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamDecoder',
+        sources: `${HF_SAM2_BASE}/prompt_encoder_mask_decoder.onnx`,
+        mirrors: [`${MS_REGION_SAM_BASE}/sam2_hiera_tiny_prompt_encoder_mask_decoder.onnx`],
+      },
+    ],
+  },
+];

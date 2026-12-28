@@ -33,6 +33,7 @@ import {
   DEFAULT_MODEL_ID,
   MODELS,
   getModelById,
+  getRegionModelById,
   type ModelDescriptor,
 } from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
@@ -133,13 +134,21 @@ const tool = ref<ToolMode>('brush');
 // Canvas interaction mode (manual painting vs. region recognition) lives in a
 // shared persisted ref so settings can switch the editor into region mode.
 // Switching modes never touches the mask.
-// AI region detection (MobileSAM). The encoder embedding is cached per image,
+// AI region detection (SAM-family). The encoder embedding is cached per image,
 // so repeated clicks only run the lightweight decoder.
-const samDetector = new SamDetector();
+let samDetector = new SamDetector(getRegionModelById(initialRegionModelId()));
 let samEncodedKey: string | null = null;
 let samEncodedBitmap: ImageBitmap | null = null;
 let samKeyCounter = 0;
 let samDownloadNotified = false;
+
+function resetSamDetector() {
+  samDetector.dispose();
+  samDetector = new SamDetector(getRegionModelById(selectedRegionModelId.value));
+  samEncodedKey = null;
+  samEncodedBitmap = null;
+  samDownloadNotified = false;
+}
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
 const brushSize = ref(window.matchMedia('(max-width: 1023.98px)').matches ? 100 : 40);
 const featherPx = ref(0);
@@ -414,6 +423,7 @@ function handleSelectRegionModel(id: string) {
   if (id === selectedRegionModelId.value) return;
   selectedRegionModelId.value = id;
   persistSelectedRegionModelId(id);
+  resetSamDetector();
 }
 
 /** Re-create the inference session so a manual GPU toggle takes effect. */
@@ -424,6 +434,7 @@ async function handleToggleGpu(enabled: boolean) {
   }
   if (enabled === gpuAcceleration.value) return;
   setGpuAcceleration(enabled);
+  resetSamDetector();
   try {
     await ensureModel(true);
   } catch {
@@ -667,7 +678,12 @@ async function detectRegion(point: { x: number; y: number }): Promise<Uint8Array
     await samDetector.ensureModels((status) => {
       if (status.state === 'downloading' && !status.cached && !samDownloadNotified) {
         samDownloadNotified = true;
-        showToast(t('toastSamDownloading'), 'info');
+        showToast(
+          t('toastSamDownloading', {
+            size: formatBytes(getRegionModelById(selectedRegionModelId.value).expectedBytes),
+          }),
+          'info',
+        );
       }
       if (status.state === 'ready') {
         samDownloadNotified = false;

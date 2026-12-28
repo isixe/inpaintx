@@ -13,11 +13,11 @@ if (!existsSync(distDir)) {
 
 mkdirSync(target, { recursive: true });
 
-// The plain WASM build loads ort-wasm-simd-threaded.{mjs,wasm}; the WebGPU
-// build (onnxruntime-web/webgpu) loads the .asyncify variants instead.
-// Both must be present in public/ort.
+// The default onnxruntime-web build used by the SAM worker loads the .jsep
+// variants; the inpaint worker imports onnxruntime-web/webgpu, which loads the
+// .asyncify variants. Keep the plain WASM variants as well.
 const wanted = readdirSync(distDir).filter((file) =>
-  /^ort-wasm-simd-threaded(\.asyncify)?\.(mjs|wasm)$/.test(file),
+  /^ort-wasm-simd-threaded(\.jsep|\.asyncify)?\.(mjs|wasm)$/.test(file),
 );
 if (wanted.length === 0) {
   console.error('Could not find ort-wasm-simd-threaded.{mjs,wasm} in node_modules.');

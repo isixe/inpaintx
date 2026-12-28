@@ -1,20 +1,13 @@
 /**
- * MobileSAM click-based region detection.
+ * Click-based region detection for SAM-family models.
  *
  * Pairs an image encoder (run once per image) with a promptable mask decoder
  * (run per click) inside a dedicated worker. Model buffers are loaded through
  * the shared model cache (`loadModelBuffer`), so downloads persist in
- * IndexedDB and are only fetched once.
- *
- * Model exports (Apache-2.0, from the `mobile_sam.pt` checkpoint) come from
- * the hkn1304/mobilesam-onnx repository on Hugging Face:
- * - encoder: `input_image` [1,3,1024,1024] float32 (stretched, SAM stats)
- *   -> `image_embeddings`;
- * - decoder: full SamOnnxModel protocol (image_embeddings/point_coords/
- *   point_labels/mask_input/has_mask_input/orig_im_size) -> masks,
- *   iou_predictions, low_res_masks.
+ * IndexedDB and are only fetched once. The selected region model determines
+ * the encoder/decoder files and the worker tensor protocol (`kind`).
  */
-import { ORT_ASSET_BASE, SAM_DECODER, SAM_ENCODER } from './config';
+import { ORT_ASSET_BASE, REGION_MODELS, type RegionModelDescriptor } from './config';
 import { loadModelBuffer } from './model';
 import { detectThreads } from './inpainter';
 import { gpuAcceleration } from './acceleration';
@@ -43,6 +36,11 @@ interface WorkerMessage {
   id?: number;
   mask?: Uint8Array;
   message?: string;
+  ms?: number;
+  phase?: string;
+  provider?: string;
+  decoderProvider?: string;
+  kind?: string;
 }
 
 export class SamDetector {
@@ -57,6 +55,12 @@ export class SamDetector {
   private nextId = 1;
 
   private ready = false;
+
+  private readonly region: RegionModelDescriptor;
+
+  constructor(region: RegionModelDescriptor = REGION_MODELS[0]) {
+    this.region = region;
+  }
 
   get isReady(): boolean {
     return this.ready;
@@ -123,6 +127,7 @@ export class SamDetector {
     this.worker = null;
     this.ready = false;
     this.initPromise = null;
+    this.initWaiter = null;
     this.failAll(new Error('sam detector disposed'));
   }
 
@@ -135,12 +140,18 @@ export class SamDetector {
     const message = event.data;
     if (message.type === 'ready') {
       this.ready = true;
+      console.debug(
+        `[sam] ready kind=${message.kind ?? this.region.kind} encoder=${message.provider ?? 'unknown'} decoder=${message.decoderProvider ?? 'unknown'}`,
+      );
       this.initWaiter?.resolve();
       this.initWaiter = null;
       return;
     }
     if (message.type === 'result') {
       if (message.id === undefined) return;
+      if (message.phase) {
+        console.debug(`[sam] ${message.phase} kind=${this.region.kind} ms=${message.ms?.toFixed(1) ?? '?'}`);
+      }
       const pending = this.pending.get(message.id);
       this.pending.delete(message.id);
       pending?.resolve(message.mask ?? null);
@@ -169,12 +180,12 @@ export class SamDetector {
   private async doInit(onStatus?: (status: SamStatus) => void): Promise<void> {
     const [encoderResult, decoderResult] = await Promise.all([
       loadModelBuffer({
-        model: SAM_ENCODER,
+        model: this.region.encoder,
         onProgress: (loaded, total, cached) =>
           onStatus?.({ state: 'downloading', file: 'encoder', loaded, total, cached }),
       }),
       loadModelBuffer({
-        model: SAM_DECODER,
+        model: this.region.decoder,
         onProgress: (loaded, total, cached) =>
           onStatus?.({ state: 'downloading', file: 'decoder', loaded, total, cached }),
       }),
@@ -195,6 +206,7 @@ export class SamDetector {
     // copies held by loadModelBuffer's caller.
     worker.postMessage({
       type: 'init',
+      kind: this.region.kind,
       encoder: encoderResult.buffer.slice(0),
       decoder: decoderResult.buffer.slice(0),
       wasmPaths: new URL(ORT_ASSET_BASE, location.origin).href,

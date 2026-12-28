@@ -25,7 +25,15 @@ export type ModelDescKey =
   | 'modelDescMigan'
   | 'modelDescSamEncoder'
   | 'modelDescSamDecoder'
-  | 'modelDescSamRegion';
+  | 'modelDescSamRegion'
+  | 'modelDescEdgeSam'
+  | 'modelDescSlimSam'
+  | 'modelDescEfficientSamTi'
+  | 'modelDescEfficientSamS'
+  | 'modelDescSam2Tiny';
+
+/** Tensor protocol implemented by the region detection worker. */
+export type RegionModelKind = 'mobilesam' | 'edgesam' | 'slimsam' | 'efficientsam' | 'sam2';
 
 export interface ModelDescriptor {
   id: string;
@@ -51,7 +59,7 @@ export type ModelTensors =
   | { kind: 'image-mask-f32'; image: Float32Array; mask: Float32Array }
   | { kind: 'image-mask-u8'; image: Uint8Array; mask: Uint8Array };
 
-import { MODEL_GROUPS as MODEL_DATA, SAM_MODEL_GROUP as SAM_GROUP_DATA } from '../config/models';
+import { MODEL_GROUPS as MODEL_DATA, SAM_MODEL_GROUPS as SAM_GROUP_DATA } from '../config/models';
 
 /** A model family (e.g. LaMa, MI-GAN) shown as a section heading in pickers. */
 export interface ModelGroupDescriptor {
@@ -59,6 +67,10 @@ export interface ModelGroupDescriptor {
   /** Group heading; a brand name, intentionally not translated. */
   label: string;
   models: ModelDescriptor[];
+  /** Region models only: worker tensor protocol for this group. */
+  kind?: RegionModelKind;
+  /** Region models only: description shown in the model picker/card. */
+  descKey?: ModelDescKey;
 }
 
 export type ModelCategoryId = 'inpaint' | 'segment';
@@ -77,7 +89,7 @@ export const MODELS: ModelDescriptor[] = MODEL_GROUPS.flatMap((group) => group.m
 /** Settings tabs: inpainting models vs. region segmentation models. */
 export const MODEL_CATEGORIES: ModelCategoryDescriptor[] = [
   { id: 'inpaint', groups: MODEL_GROUPS },
-  { id: 'segment', groups: [SAM_GROUP_DATA] },
+  { id: 'segment', groups: SAM_GROUP_DATA },
 ];
 
 /** Flat view over every model listed in settings (all categories). */
@@ -85,34 +97,37 @@ export const ALL_MODELS: ModelDescriptor[] = MODEL_CATEGORIES.flatMap((category)
   category.groups.flatMap((group) => group.models),
 );
 
-const findSamModel = (id: string): ModelDescriptor =>
-  SAM_GROUP_DATA.models.find((model) => model.id === id) ?? SAM_GROUP_DATA.models[0];
-
-/** MobileSAM encoder/decoder descriptors shared by the SAM worker loader. */
-export const SAM_ENCODER: ModelDescriptor = findSamModel('sam-encoder');
-export const SAM_DECODER: ModelDescriptor = findSamModel('sam-decoder');
-
 /** One selectable region detection model (a whole segmentation model group). */
 export interface RegionModelDescriptor {
   id: string;
   /** Brand/name, intentionally not translated. */
   label: string;
+  kind: RegionModelKind;
   descKey: ModelDescKey;
   /** Model files that make up the model; downloaded and cached together. */
   models: ModelDescriptor[];
+  encoder: ModelDescriptor;
+  decoder: ModelDescriptor;
   expectedBytes: number;
 }
 
+const segmentGroups = MODEL_CATEGORIES.find((category) => category.id === 'segment')?.groups ?? [];
+
 /** Region detection models offered in the editor's model picker. */
-export const REGION_MODELS: RegionModelDescriptor[] = (
-  MODEL_CATEGORIES.find((category) => category.id === 'segment')?.groups ?? []
-).map((group) => ({
+export const REGION_MODELS: RegionModelDescriptor[] = segmentGroups.map((group) => ({
   id: group.id,
   label: group.label,
-  descKey: 'modelDescSamRegion',
+  kind: group.kind ?? 'mobilesam',
+  descKey: group.descKey ?? 'modelDescSamRegion',
   models: group.models,
+  encoder: group.models[0],
+  decoder: group.models[1],
   expectedBytes: group.models.reduce((sum, model) => sum + model.expectedBytes, 0),
 }));
+
+export function getRegionModelById(id: string | null | undefined): RegionModelDescriptor {
+  return REGION_MODELS.find((model) => model.id === id) ?? REGION_MODELS[0];
+}
 
 export const DEFAULT_REGION_MODEL_ID = REGION_MODELS[0].id;
 export const REGION_MODEL_ID_STORAGE_KEY = 'paintx.region-model';

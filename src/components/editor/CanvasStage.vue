@@ -526,6 +526,57 @@ function fillRectMask(start: { x: number; y: number }, end: { x: number; y: numb
   strokeDirty = true;
 }
 
+/**
+ * Re-paints a recognized region as horizontal round brush strokes using the
+ * current brush size. This gives region masks the same stroke geometry and
+ * softened edge as manual brush strokes instead of a hard pixel outline.
+ */
+function paintRegionWithBrush(mask: Uint8Array, width: number, height: number) {
+  if (!maskCtx || !tintCtx) return;
+  const diameter = Math.max(1, props.brushSize);
+  const radius = diameter / 2;
+
+  const strokeRuns = (ctx: CanvasRenderingContext2D, color: string) => {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = diameter;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+
+    const dots: number[] = [];
+    for (let y = 0; y < height; y += 1) {
+      const row = y * width;
+      let x = 0;
+      while (x < width) {
+        while (x < width && mask[row + x] === 0) x += 1;
+        if (x >= width) break;
+        const start = x;
+        while (x < width && mask[row + x] !== 0) x += 1;
+        const end = x - 1;
+        if (start === end) {
+          dots.push(start + 0.5, y + 0.5);
+        } else {
+          ctx.moveTo(start + 0.5, y + 0.5);
+          ctx.lineTo(end + 0.5, y + 0.5);
+        }
+      }
+    }
+    ctx.stroke();
+    for (let i = 0; i < dots.length; i += 2) {
+      ctx.beginPath();
+      ctx.arc(dots[i], dots[i + 1], radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  strokeRuns(maskCtx, '#ffffff');
+  strokeRuns(tintCtx, '#ef4444');
+}
+
 /** Detect the AI-segmented region under a click and union it into the mask. */
 async function runRegionDetection(point: { x: number; y: number }) {
   if (!maskCtx || !tintCtx || !props.detectRegion || detecting.value) return;
@@ -539,33 +590,9 @@ async function runRegionDetection(point: { x: number; y: number }) {
     const mask = await props.detectRegion({ x: seedX, y: seedY });
     if (!mask || mask.length !== img.width * img.height) return;
 
-    // White pixels for the mask, red for the tint overlay; both are drawn with
-    // drawImage so the region unions with the existing mask instead of replacing it.
-    const maskData = new ImageData(img.width, img.height);
-    const tintData = new ImageData(img.width, img.height);
-    for (let i = 0; i < mask.length; i += 1) {
-      if (mask[i] === 0) continue;
-      const offset = i * 4;
-      maskData.data[offset] = 255;
-      maskData.data[offset + 1] = 255;
-      maskData.data[offset + 2] = 255;
-      maskData.data[offset + 3] = 255;
-      tintData.data[offset] = 239;
-      tintData.data[offset + 1] = 68;
-      tintData.data[offset + 2] = 68;
-      tintData.data[offset + 3] = 255;
-    }
-
-    const regionCanvas = document.createElement('canvas');
-    regionCanvas.width = img.width;
-    regionCanvas.height = img.height;
-    const regionCtx = regionCanvas.getContext('2d');
-    if (!regionCtx) return;
-
-    regionCtx.putImageData(maskData, 0, 0);
-    maskCtx.drawImage(regionCanvas, 0, 0);
-    regionCtx.putImageData(tintData, 0, 0);
-    tintCtx.drawImage(regionCanvas, 0, 0);
+    // Paint the segmented region with brush strokes so it unions with the
+    // existing mask using the same round-capped geometry as manual painting.
+    paintRegionWithBrush(mask, img.width, img.height);
 
     await commitStroke();
   } finally {

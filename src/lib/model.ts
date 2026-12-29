@@ -202,7 +202,11 @@ export function persistDefaultModelId(id: string): void {
 
 export async function readCachedModel(model: ModelDescriptor): Promise<ArrayBuffer | null> {
   const buffer = await idbGetModel(model);
-  return buffer && buffer.byteLength > MIN_MODEL_BYTES ? buffer : null;
+  if (!buffer) return null;
+  // Scale the sanity floor down for small assets (e.g. the OCR dictionary)
+  // so they are recognized as cached instead of being re-downloaded.
+  const minBytes = Math.min(MIN_MODEL_BYTES, Math.max(1024, Math.floor(model.expectedBytes / 2)));
+  return buffer.byteLength >= minBytes ? buffer : null;
 }
 
 export async function cacheModel(buffer: ArrayBuffer, model: ModelDescriptor): Promise<boolean> {

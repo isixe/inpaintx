@@ -299,15 +299,6 @@ function onFormatChange(value: string) {
         </div>
       </section>
 
-      <section v-if="props.regionMode" class="space-y-3">
-        <div class="space-y-1.5">
-          <div class="text-[12px] font-medium text-foreground/90">{{ t('regionAiTitle') }}</div>
-          <p class="text-[11px] leading-relaxed text-muted-foreground/80">
-            {{ t('regionAiDesc') }}
-          </p>
-        </div>
-      </section>
-
       <section class="space-y-3">
         <div class="space-y-3">
           <div>

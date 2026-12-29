@@ -773,7 +773,6 @@ function onMaskChange(value: boolean) {
 function onEditModeChange(value: EditMode) {
   if (editMode.value === value) return;
   setEditMode(value);
-  if (value === 'region') showToast(t('toastRegionMode'), 'info');
 }
 
 /**

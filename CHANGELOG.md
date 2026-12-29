@@ -1,5 +1,25 @@
 # 更新日志
 
+## v0.2.0
+
+### 中文
+
+- 新增「文本反选」模式：基于 PP-OCRv5 mobile 在浏览器本地检测并识别文字，支持点击/拖拽文本框、按精确文本匹配批量选中，生成的字形蒙版可与已有笔刷叠加
+- 优化 OCR 字形蒙版：降低采样阈值并对蒙版做自适应膨胀（额外 +2px），覆盖完整笔画与边缘
+- 设置页模型库新增「文本识别」分类，PP-OCRv5 Mobile（检测 + 识别 + 词典）随应用下载并支持缓存管理，可一键进入文本反选模式
+- 桌面端模式切换器移至图片区域顶部居中，支持收起/展开（收起时仅保留贴顶的箭头标签），移动端不显示收起按钮
+- 区域检测模型库新增 RepViT-SAM 与 EfficientViT-SAM L0，并支持将区域检测模型固定为默认
+- 修复设置页模型分类标签选中高亮不明显的问题，调整 SAM 2.1 Tiny 在模型列表中的排序位置
+
+### English
+
+- Added Text select mode: PP-OCRv5 mobile runs locally in the browser to detect and recognize text, with click/drag text boxes, exact-text batch matching, and a glyph mask that unions with existing brush strokes
+- Improved the OCR glyph mask: lowered the sampling threshold and applied adaptive dilation (plus 2px) so strokes and edges are fully covered
+- Added a Text OCR category to the settings model library: PP-OCRv5 Mobile (detection + recognition + dictionary) downloads with the app, supports cache management, and jumps straight into text mode
+- Moved the desktop mode switcher to the top-center of the image area with collapse/expand (collapsed shows only a flush arrow tab); mobile hides the collapse button
+- Added RepViT-SAM and EfficientViT-SAM L0 to the region detection model library and allowed pinning a default region model
+- Fixed the low-contrast active highlight on settings model category tabs and reordered SAM 2.1 Tiny in the model list
+
 ## v0.1.9
 
 ### 中文

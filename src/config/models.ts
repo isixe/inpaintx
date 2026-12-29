@@ -263,45 +263,6 @@ export const MODEL_CONFIG = {
           ],
         },
         {
-          id: 'sam2-tiny',
-          label: 'SAM 2.1 Tiny',
-          kind: 'sam2',
-          descKey: 'modelDescSam2Tiny',
-          models: [
-            {
-              id: 'sam2-tiny-encoder',
-              label: 'SAM 2.1 Tiny · Encoder',
-              name: 'sam2_hiera_tiny_encoder.onnx',
-              inputSize: 1024,
-              expectedBytes: 134_261_339,
-              input: 'image-mask-f32',
-              descKey: 'modelDescSamEncoder',
-              // The upstream export carries two malformed intermediate value_info
-              // entries that current onnxruntime-web rejects; they are stripped
-              // in memory after download (weights unchanged).
-              sources:
-                'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/vision_encoder.onnx',
-              mirrors: [
-                'https://www.modelscope.cn/models/Rokaa111/sam2-hiera-tiny/resolve/master/onnx/vision_encoder.onnx',
-              ],
-            },
-            {
-              id: 'sam2-tiny-decoder',
-              label: 'SAM 2.1 Tiny · Decoder',
-              name: 'sam2_hiera_tiny_prompt_encoder_mask_decoder.onnx',
-              inputSize: 1024,
-              expectedBytes: 20_657_357,
-              input: 'image-mask-f32',
-              descKey: 'modelDescSamDecoder',
-              sources:
-                'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/prompt_encoder_mask_decoder.onnx',
-              mirrors: [
-                'https://www.modelscope.cn/models/Rokaa111/sam2-hiera-tiny/resolve/master/onnx/prompt_encoder_mask_decoder.onnx',
-              ],
-            },
-          ],
-        },
-        {
           id: 'repvit-sam',
           label: 'RepViT-SAM',
           kind: 'repvit',
@@ -367,6 +328,45 @@ export const MODEL_CONFIG = {
                 'https://huggingface.co/mit-han-lab/efficientvit-sam/resolve/main/onnx/l0_decoder.onnx',
               mirrors: [
                 'https://www.modelscope.cn/models/Rokaa111/efficientvit-sam/resolve/master/onnx/l0_decoder.onnx',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'sam2-tiny',
+          label: 'SAM 2.1 Tiny',
+          kind: 'sam2',
+          descKey: 'modelDescSam2Tiny',
+          models: [
+            {
+              id: 'sam2-tiny-encoder',
+              label: 'SAM 2.1 Tiny · Encoder',
+              name: 'sam2_hiera_tiny_encoder.onnx',
+              inputSize: 1024,
+              expectedBytes: 134_261_339,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamEncoder',
+              // The upstream export carries two malformed intermediate value_info
+              // entries that current onnxruntime-web rejects; they are stripped
+              // in memory after download (weights unchanged).
+              sources:
+                'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/vision_encoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/sam2-hiera-tiny/resolve/master/onnx/vision_encoder.onnx',
+              ],
+            },
+            {
+              id: 'sam2-tiny-decoder',
+              label: 'SAM 2.1 Tiny · Decoder',
+              name: 'sam2_hiera_tiny_prompt_encoder_mask_decoder.onnx',
+              inputSize: 1024,
+              expectedBytes: 20_657_357,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamDecoder',
+              sources:
+                'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/prompt_encoder_mask_decoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/sam2-hiera-tiny/resolve/master/onnx/prompt_encoder_mask_decoder.onnx',
               ],
             },
           ],

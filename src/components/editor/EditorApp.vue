@@ -1430,6 +1430,10 @@ onBeforeUnmount(() => {
         />
       </div>
 
+      <div v-if="source && displayImage" class="z-10 flex shrink-0 justify-center pb-2 lg:hidden">
+        <ModeToggle :model-value="editMode" :disabled="processing" @update:model-value="onEditModeChange" />
+      </div>
+
       <main
         class="relative min-h-0 min-w-0 overflow-hidden lg:flex-1"
         :class="source ? 'h-[52dvh] shrink-0 bg-background lg:h-auto' : 'flex-1'"
@@ -1454,15 +1458,11 @@ onBeforeUnmount(() => {
           <LoaderCircle class="size-6 animate-spin text-primary" />
         </div>
 
-        <!-- Edit-mode toggle (paint / region recognition) sits in the top-left corner
-             of the image area, clear of the left tool rail and the top-right switcher. -->
-        <ModeToggle
-          v-if="source && displayImage"
-          class="absolute top-3 left-3 z-10"
-          :model-value="editMode"
-          :disabled="processing"
-          @update:model-value="onEditModeChange"
-        />
+        <!-- Desktop edit-mode toggle (paint / region recognition) sits in the top-left
+             corner of the image area; on mobile it renders in flow below the tool rail. -->
+        <div v-if="source && displayImage" class="absolute top-3 left-3 z-10 hidden lg:block">
+          <ModeToggle :model-value="editMode" :disabled="processing" @update:model-value="onEditModeChange" />
+        </div>
 
         <div
           v-if="source && items.length > 1"

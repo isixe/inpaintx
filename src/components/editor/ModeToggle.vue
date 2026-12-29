@@ -26,7 +26,11 @@ function onSelect(value: EditMode) {
 </script>
 
 <template>
-  <div class="flex items-center gap-0.5 rounded-lg p-1" role="group" :aria-label="t('editMode')">
+  <div
+    class="flex items-center gap-0.5 rounded-lg bg-card/90 p-1 shadow-xl backdrop-blur-xl"
+    role="group"
+    :aria-label="t('editMode')"
+  >
     <Tooltip v-for="mode in modes" :key="mode.value" :content="mode.desc" side="bottom">
       <button
         type="button"

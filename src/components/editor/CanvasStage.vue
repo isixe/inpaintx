@@ -77,11 +77,13 @@ let regionPoint: { x: number; y: number } | null = null;
 // True while an AI region detection is in flight; blocks re-entrant clicks.
 const detecting = ref(false);
 
+const regionSelecting = computed(() => props.mode === 'region' && props.tool !== 'erase');
+
 const wrapperClass = computed(() => [
   'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
   props.tool === 'pan'
     ? 'cursor-grab'
-    : props.mode === 'region' || props.tool === 'rect'
+    : regionSelecting.value || props.tool === 'rect'
       ? 'cursor-crosshair'
       : 'cursor-none',
 ]);
@@ -180,9 +182,9 @@ function render() {
   }
 
   const showBrushRing =
-    props.mode === 'paint' &&
     !props.busy &&
     cursor &&
+    (props.mode === 'paint' || props.tool === 'erase') &&
     (props.tool === 'brush' || props.tool === 'erase') &&
     interaction !== 'pan' &&
     interaction !== 'pinch';
@@ -628,8 +630,9 @@ function onPointerDown(event: PointerEvent) {
   activePointer = event.pointerId;
 
   // Region mode turns a plain click into AI region detection; a drag past a
-  // few pixels (converted in onPointerMove) still pans. The mask is never erased.
-  if (!wantPan && props.mode === 'region') {
+  // few pixels (converted in onPointerMove) still pans. The eraser tool paints
+  // mask subtraction like it does in paint mode.
+  if (!wantPan && regionSelecting.value) {
     const raw = toImagePoint(event.clientX, event.clientY);
     if (!raw) return;
     interaction = 'region';
@@ -833,7 +836,7 @@ function openBrushMenuAt(clientX: number, clientY: number) {
 function onContextMenu(event: MouseEvent) {
   event.preventDefault();
   if (!props.image || props.busy) return;
-  if (props.mode === 'region') return;
+  if (props.mode === 'region' && props.tool !== 'erase') return;
   if (props.tool !== 'brush' && props.tool !== 'erase') return;
   // A touch long-press opens the menu from onLongPress after reverting the stroke.
   if (interaction === 'paint') return;

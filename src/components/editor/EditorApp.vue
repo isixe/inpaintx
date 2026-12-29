@@ -775,6 +775,13 @@ function onEditModeChange(value: EditMode) {
   setEditMode(value);
 }
 
+// Region mode uses the brush slot as its selection tool.
+watch(editMode, (mode) => {
+  if (mode === 'region' && tool.value !== 'pan' && tool.value !== 'erase') {
+    tool.value = 'brush';
+  }
+});
+
 /**
  * AI region detection for the Detect tool: MobileSAM click segmentation over
  * the currently displayed image. Encodes once per image, then decodes per
@@ -1419,7 +1426,7 @@ onBeforeUnmount(() => {
           :can-undo="canUndo"
           :can-redo="canRedo"
           :disabled="processing"
-          :paint-disabled="editMode === 'region'"
+          :region-mode="editMode === 'region'"
           @update:tool="tool = $event"
           @clear="clearMask"
           @undo="handleUndo"

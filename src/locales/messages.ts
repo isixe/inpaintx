@@ -19,6 +19,7 @@ const zh = {
 
   toolPan: '平移视图',
   toolBrush: '画笔 · 涂抹要修复的区域',
+  toolSelectRegion: '选区 · 点击画面识别区域',
   toolRect: '矩形 · 框选整块水印',
   toolErase: '橡皮擦 · 从蒙版中减去',
   undoTooltip: '撤销 · Ctrl+Z',
@@ -342,6 +343,7 @@ const en: Record<MessageKey, string> = {
 
   toolPan: 'Pan view',
   toolBrush: 'Brush · Paint the area to inpaint',
+  toolSelectRegion: 'Select · Click the image to detect a region',
   toolRect: 'Rectangle · Select a whole watermark',
   toolErase: 'Eraser · Subtract from the mask',
   undoTooltip: 'Undo · Ctrl+Z',

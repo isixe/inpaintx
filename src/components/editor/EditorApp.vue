@@ -58,9 +58,10 @@ import {
   persistSelectedRegionModelId,
 } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
+import { OcrDetector } from '@/lib/ocr';
 import { SamDetector } from '@/lib/sam';
 import { initTheme } from '@/lib/theme';
-import type { EditMode, ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
+import type { EditMode, ImageSource, ModelStatus, OutputFormat, TextBox, ToolMode } from '@/lib/types';
 import { isDesktopApp } from '@/lib/update-check';
 
 interface Props {
@@ -77,6 +78,8 @@ interface BatchItem {
   /** Mask snapshot scaled to the item's image dimensions. */
   maskBlob: Blob | null;
   hasMask: boolean;
+  /** Detected text boxes for text mode; per-item, selection builds the mask. */
+  textBoxes: TextBox[];
   status: 'idle' | 'processing' | 'done' | 'error';
   stage: 'prepare' | 'inference' | null;
   inferenceMs: number | null;
@@ -172,6 +175,30 @@ function resetSamDetector() {
   regionLoadDetector = null;
   regionLoadPromise = null;
   resetRegionProgress();
+}
+
+// OCR text detection (PP-OCRv5 mobile). Detector + dictionary load when text
+// mode starts; the recognizer downloads lazily on the first exact match.
+const ocrDetector = new OcrDetector();
+let ocrLoadPromise: Promise<boolean> | null = null;
+let ocrRecLoadPromise: Promise<boolean> | null = null;
+let ocrProgressUpdatedAt = 0;
+
+const ocrProgress = reactive({
+  loading: false,
+  loaded: 0,
+  total: 0,
+  cached: false,
+  label: t('progressPrepare'),
+});
+
+function resetOcrProgress() {
+  ocrProgress.loading = false;
+  ocrProgress.loaded = 0;
+  ocrProgress.total = 0;
+  ocrProgress.cached = false;
+  ocrProgress.label = t('progressPrepare');
+  ocrProgressUpdatedAt = 0;
 }
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
 const brushSize = ref(window.matchMedia('(max-width: 1023.98px)').matches ? 100 : 40);
@@ -332,6 +359,114 @@ function ensureRegionModelLoaded(): Promise<boolean> {
       return false;
     });
   regionLoadPromise = promise;
+  return promise;
+}
+
+/**
+ * Start loading the OCR detector + dictionary, or reuse the in-flight load.
+ * Mirrors ensureRegionModelLoaded so progress and errors report only once.
+ */
+function ensureOcrModelLoaded(): Promise<boolean> {
+  if (ocrLoadPromise) return ocrLoadPromise;
+
+  ocrProgress.loading = true;
+  ocrProgress.loaded = 0;
+  ocrProgress.total = 0;
+  ocrProgress.cached = false;
+  ocrProgress.label = t('progressPrepare');
+  ocrProgressUpdatedAt = 0;
+
+  let promise: Promise<boolean> | null = null;
+  promise = ocrDetector
+    .ensureModels((status) => {
+      if (status.state === 'ready') {
+        ocrProgress.loading = false;
+        return;
+      }
+      const total = status.total || 0;
+      const loaded = Math.min(status.loaded ?? 0, total);
+      const initializing =
+        status.state === 'initializing' || (total > 0 && loaded >= total) || Boolean(status.cached);
+      const now = performance.now();
+      if (!initializing && now - ocrProgressUpdatedAt < 80) return;
+      ocrProgressUpdatedAt = now;
+      ocrProgress.loaded = loaded;
+      ocrProgress.total = total;
+      ocrProgress.cached = Boolean(status.cached);
+      ocrProgress.label = initializing
+        ? t('progressInitializingModel')
+        : regionProgressLabelFor(loaded, total);
+      if (textBusy.value) textBusyLabel.value = ocrProgress.label;
+    })
+    .then(() => {
+      ocrProgress.loading = false;
+      ocrProgress.loaded = ocrProgress.total;
+      modelCacheVersion.value += 1;
+      return true;
+    })
+    .catch((error) => {
+      ocrProgress.loading = false;
+      if (ocrLoadPromise === promise) ocrLoadPromise = null;
+      const aborted =
+        error instanceof Error && (error.name === 'AbortError' || error.message === 'ocr detector disposed');
+      if (!aborted) {
+        showToast(t('toastOcrDownloadFailed'), 'error');
+        console.error('[ocr] model load failed', error);
+      }
+      return false;
+    });
+  ocrLoadPromise = promise;
+  return promise;
+}
+
+/**
+ * Loads the recognizer on demand (exact text matching). It is the biggest
+ * file, so text mode stays cheap when only box selection is needed.
+ */
+function ensureOcrRecognizerLoaded(): Promise<boolean> {
+  if (ocrRecLoadPromise) return ocrRecLoadPromise;
+
+  let promise: Promise<boolean> | null = null;
+  promise = ensureOcrModelLoaded()
+    .then((ok) => {
+      if (!ok) return false;
+      return ocrDetector
+        .ensureRecognizer((status) => {
+          if (status.state === 'ready') {
+            ocrProgress.loading = false;
+            return;
+          }
+          const total = status.total || 0;
+          const loaded = Math.min(status.loaded ?? 0, total);
+          const initializing = status.state === 'initializing' || (total > 0 && loaded >= total);
+          const now = performance.now();
+          if (!initializing && now - ocrProgressUpdatedAt < 80) return;
+          ocrProgressUpdatedAt = now;
+          ocrProgress.loading = true;
+          ocrProgress.loaded = loaded;
+          ocrProgress.total = total;
+          ocrProgress.label = initializing
+            ? t('progressInitializingModel')
+            : regionProgressLabelFor(loaded, total);
+          if (textBusy.value) textBusyLabel.value = ocrProgress.label;
+        })
+        .then(() => {
+          modelCacheVersion.value += 1;
+          return true;
+        });
+    })
+    .catch((error) => {
+      ocrProgress.loading = false;
+      if (ocrRecLoadPromise === promise) ocrRecLoadPromise = null;
+      const aborted =
+        error instanceof Error && (error.name === 'AbortError' || error.message === 'ocr detector disposed');
+      if (!aborted) {
+        showToast(t('toastOcrDownloadFailed'), 'error');
+        console.error('[ocr] recognizer load failed', error);
+      }
+      return false;
+    });
+  ocrRecLoadPromise = promise;
   return promise;
 }
 
@@ -620,6 +755,7 @@ async function handleFiles(files: File[]) {
           redoResults: [],
           maskBlob: null,
           hasMask: false,
+          textBoxes: [],
           status: 'idle',
           stage: null,
           inferenceMs: null,
@@ -724,6 +860,8 @@ function handleUndo() {
   if (previous === undefined) return;
   item.redoResults.push(item.result);
   item.result = previous;
+  // Text boxes were detected on the replaced image; they no longer line up.
+  item.textBoxes = [];
   item.status = previous ? 'done' : 'idle';
   item.error = null;
 }
@@ -740,6 +878,8 @@ function handleRedo() {
   if (next === undefined) return;
   item.undoResults.push(item.result);
   item.result = next;
+  // Text boxes were detected on the replaced image; they no longer line up.
+  item.textBoxes = [];
   item.status = next ? 'done' : 'idle';
   item.error = null;
 }
@@ -775,10 +915,15 @@ function onEditModeChange(value: EditMode) {
   setEditMode(value);
 }
 
-// Region mode uses the brush slot as its selection tool.
+// Region mode uses the brush slot as its selection tool; text mode pans and
+// detects boxes right away.
 watch(editMode, (mode) => {
   if (mode === 'region' && tool.value !== 'pan' && tool.value !== 'erase') {
     tool.value = 'brush';
+  }
+  if (mode === 'text') {
+    tool.value = 'pan';
+    void runTextDetection();
   }
 });
 
@@ -822,6 +967,193 @@ async function detectRegion(point: { x: number; y: number }): Promise<Uint8Array
     console.error('[sam] detection failed', error);
     return null;
   }
+}
+
+// ---- Text mode: OCR detection, box selection, exact-text matching ----
+
+const textBoxes = computed(() => activeItem.value?.textBoxes ?? []);
+const textBoxCount = computed(() => textBoxes.value.length);
+const textBoxSelected = computed(() => textBoxes.value.filter((box) => box.selected).length);
+const textBusy = ref(false);
+const textBusyLabel = ref('');
+let ocrImageKey: string | null = null;
+let ocrKeyItem: BatchItem | null = null;
+let ocrKeyCounter = 0;
+let ocrRunToken = 0;
+
+/**
+ * Detects text boxes for the currently displayed image (PP-OCRv5 detector +
+ * dictionary) and replaces the item's previous boxes; selection starts empty.
+ */
+async function runTextDetection() {
+  const item = activeItem.value;
+  const bitmap = displayImage.value;
+  if (!item || !bitmap || textBusy.value) return;
+
+  const token = ++ocrRunToken;
+  textBusy.value = true;
+  textBusyLabel.value = t('sideTextDetecting');
+  try {
+    const loaded = await ensureOcrModelLoaded();
+    if (!loaded || token !== ocrRunToken) return;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return;
+    context.drawImage(bitmap, 0, 0);
+    const rgba = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    ocrKeyCounter += 1;
+    ocrImageKey = `ocr-img-${ocrKeyCounter}`;
+    const boxes = await ocrDetector.detect(ocrImageKey, rgba, bitmap.width, bitmap.height);
+    if (token !== ocrRunToken || activeItem.value !== item) return;
+    ocrKeyItem = item;
+    item.textBoxes = boxes.map((box, index) => ({
+      id: index + 1,
+      x: box.x,
+      y: box.y,
+      w: box.w,
+      h: box.h,
+      score: box.score,
+      text: null,
+      recognized: false,
+      selected: false,
+      mask: box.mask,
+    }));
+  } catch (error) {
+    if (token === ocrRunToken) {
+      showToast(t('toastOcrDetectFailed'), 'error');
+      console.error('[ocr] detection failed', error);
+    }
+  } finally {
+    if (token === ocrRunToken) textBusy.value = false;
+  }
+}
+
+/**
+ * Selects every box whose recognized text contains the query
+ * (case-insensitive). Pending boxes are recognized on demand, which loads the
+ * recognizer model lazily on the first match.
+ */
+async function matchTextBoxes(query: string) {
+  const item = activeItem.value;
+  if (!item || textBusy.value) return;
+  const needle = query.trim().toLowerCase();
+  if (!needle) return;
+  // Boxes from another image need a fresh detection first: the worker only
+  // keeps the RGBA of the most recently detected image.
+  if (!item.textBoxes.length || ocrKeyItem !== item) {
+    await runTextDetection();
+    if (activeItem.value !== item) return;
+  }
+  const boxes = item.textBoxes;
+  if (!boxes.length) return;
+
+  const token = ++ocrRunToken;
+  textBusy.value = true;
+  textBusyLabel.value = t('sideTextRecognizing');
+  try {
+    const loaded = await ensureOcrRecognizerLoaded();
+    if (!loaded || token !== ocrRunToken) return;
+
+    const pending = boxes.filter((box) => !box.recognized);
+    if (pending.length && ocrImageKey) {
+      const texts = await ocrDetector.recognize(
+        ocrImageKey,
+        pending.map((box) => ({ id: box.id, x: box.x, y: box.y, w: box.w, h: box.h })),
+      );
+      if (token !== ocrRunToken) return;
+      pending.forEach((box, index) => {
+        box.text = texts[index] ?? '';
+        box.recognized = true;
+      });
+    }
+
+    let matched = 0;
+    for (const box of boxes) {
+      const text = box.text;
+      box.selected = text !== null && text !== '' && text.toLowerCase().includes(needle);
+      if (box.selected) matched += 1;
+    }
+    if (!matched) showToast(t('toastOcrMatchEmpty', { query: query.trim() }), 'info');
+  } catch (error) {
+    if (token === ocrRunToken) {
+      showToast(t('toastOcrDetectFailed'), 'error');
+      console.error('[ocr] text match failed', error);
+    }
+  } finally {
+    if (token === ocrRunToken) textBusy.value = false;
+  }
+}
+
+/** Selects / clears every detected box of the active image. */
+function selectAllTextBoxes() {
+  const item = activeItem.value;
+  if (!item) return;
+  for (const box of item.textBoxes) box.selected = true;
+}
+
+function clearTextBoxSelection() {
+  const item = activeItem.value;
+  if (!item) return;
+  for (const box of item.textBoxes) box.selected = false;
+}
+
+function onSelectBox(id: number) {
+  const box = activeItem.value?.textBoxes.find((candidate) => candidate.id === id);
+  if (box) box.selected = !box.selected;
+}
+
+function onMoveBox(payload: { id: number; dx: number; dy: number }) {
+  const box = activeItem.value?.textBoxes.find((candidate) => candidate.id === payload.id);
+  if (!box) return;
+  box.x = Math.max(0, Math.round(box.x + payload.dx));
+  box.y = Math.max(0, Math.round(box.y + payload.dy));
+}
+
+/**
+ * Paints every selected box's full-rectangle mask as white shapes on a
+ * transparent canvas and unions it into the existing mask instead of replacing
+ * it.
+ */
+async function applySelectedTextMask() {
+  const item = activeItem.value;
+  const bitmap = displayImage.value;
+  if (!item || !bitmap || processing.value || switching.value) return;
+  const selected = item.textBoxes.filter((box) => box.selected);
+  if (!selected.length) {
+    showToast(t('toastOcrApplyEmpty'), 'error');
+    return;
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext('2d');
+  if (!context) return;
+  const boxCanvas = document.createElement('canvas');
+  for (const box of selected) {
+    boxCanvas.width = box.w;
+    boxCanvas.height = box.h;
+    const boxContext = boxCanvas.getContext('2d');
+    if (!boxContext) continue;
+    const image = boxContext.createImageData(box.w, box.h);
+    const pixels = image.data;
+    for (let i = 0; i < box.mask.length; i += 1) {
+      if (!box.mask[i]) continue;
+      const offset = i * 4;
+      pixels[offset] = 255;
+      pixels[offset + 1] = 255;
+      pixels[offset + 2] = 255;
+      pixels[offset + 3] = 255;
+    }
+    boxContext.putImageData(image, 0, 0);
+    context.drawImage(boxCanvas, box.x, box.y);
+  }
+  const blob = await canvasToBlob(canvas, 'image/png');
+  await canvasStage.value?.applyMaskUnion(blob);
+  showToast(t('toastOcrApplyDone'), 'success');
 }
 
 function clearMask() {
@@ -1111,6 +1443,7 @@ async function executeInpaint(item: BatchItem, maskBlob: Blob): Promise<ItemRunR
     item.stage = null;
     item.hasMask = false;
     item.maskBlob = null;
+    item.textBoxes = [];
     syncProvider();
     if (activeItem.value?.id === item.id) {
       canvasStage.value?.clearMask();
@@ -1353,6 +1686,8 @@ onBeforeUnmount(() => {
   disposeExtraWorkers();
   inpainter.dispose();
   samDetector.dispose();
+  ocrDetector.dispose();
+  resetOcrProgress();
   for (const item of items.value) cleanupItem(item);
   items.value = [];
 });
@@ -1427,7 +1762,9 @@ onBeforeUnmount(() => {
           :can-redo="canRedo"
           :disabled="processing"
           :region-mode="editMode === 'region'"
+          :text-mode="editMode === 'text'"
           @update:tool="tool = $event"
+          @detect="runTextDetection"
           @clear="clearMask"
           @undo="handleUndo"
           @redo="handleRedo"
@@ -1452,8 +1789,11 @@ onBeforeUnmount(() => {
           :mask-visible="true"
           :mode="editMode"
           :detect-region="detectRegion"
+          :text-boxes="textBoxes"
           :busy="processing"
           @mask-change="onMaskChange"
+          @select-box="onSelectBox"
+          @move-box="onMoveBox"
           @history-change="onHistoryChange"
           @mask-branch="onMaskBranch"
           @view-change="onViewChange"
@@ -1463,10 +1803,19 @@ onBeforeUnmount(() => {
           <LoaderCircle class="size-6 animate-spin text-primary" />
         </div>
 
-        <!-- Desktop edit-mode toggle (paint / region recognition) sits in the top-left
-             corner of the image area; on mobile it renders in flow below the tool rail. -->
-        <div v-if="source && displayImage" class="absolute top-3 left-3 z-10 hidden lg:block">
-          <ModeToggle :model-value="editMode" :disabled="processing" @update:model-value="onEditModeChange" />
+        <!-- Desktop edit-mode toggle (paint / region recognition / text) is pinned flush to
+             the top-center of the image area and can collapse; on mobile it renders in flow
+             below the tool rail. -->
+        <div
+          v-if="source && displayImage"
+          class="absolute top-0 left-1/2 z-10 hidden -translate-x-1/2 lg:block"
+        >
+          <ModeToggle
+            attached
+            :model-value="editMode"
+            :disabled="processing"
+            @update:model-value="onEditModeChange"
+          />
         </div>
 
         <div
@@ -1806,6 +2155,11 @@ onBeforeUnmount(() => {
           v-model:output-format="outputFormat"
           v-model:quality="quality"
           :region-mode="editMode === 'region'"
+          :text-mode="editMode === 'text'"
+          :text-box-count="textBoxCount"
+          :text-box-selected="textBoxSelected"
+          :text-busy="textBusy"
+          :text-busy-label="textBusyLabel"
           :selected-model="selectedModelId"
           :selected-region-model="selectedRegionModelId"
           :has-source="Boolean(source)"
@@ -1833,6 +2187,11 @@ onBeforeUnmount(() => {
           @clear-all="clearAllImages"
           @select-model="handleSelectModel"
           @select-region-model="handleSelectRegionModel"
+          @detect-text="runTextDetection"
+          @match-text="matchTextBoxes"
+          @select-all-boxes="selectAllTextBoxes"
+          @clear-box-selection="clearTextBoxSelection"
+          @apply-text-boxes="applySelectedTextMask"
           @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
         />
@@ -1844,6 +2203,11 @@ onBeforeUnmount(() => {
           v-model:output-format="outputFormat"
           v-model:quality="quality"
           :region-mode="editMode === 'region'"
+          :text-mode="editMode === 'text'"
+          :text-box-count="textBoxCount"
+          :text-box-selected="textBoxSelected"
+          :text-busy="textBusy"
+          :text-busy-label="textBusyLabel"
           :selected-model="selectedModelId"
           :selected-region-model="selectedRegionModelId"
           :has-source="Boolean(source)"
@@ -1871,6 +2235,11 @@ onBeforeUnmount(() => {
           @clear-all="clearAllImages"
           @select-model="handleSelectModel"
           @select-region-model="handleSelectRegionModel"
+          @detect-text="runTextDetection"
+          @match-text="matchTextBoxes"
+          @select-all-boxes="selectAllTextBoxes"
+          @clear-box-selection="clearTextBoxSelection"
+          @apply-text-boxes="applySelectedTextMask"
           @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
         />

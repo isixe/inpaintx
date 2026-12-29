@@ -45,10 +45,12 @@ import {
 import {
   ALL_MODELS,
   MODEL_CATEGORIES,
+  OCR_MODELS,
   REGION_MODELS,
   type ModelCategoryId,
   type ModelDescKey,
   type ModelDescriptor,
+  type OcrModelDescriptor,
   type RegionModelDescriptor,
 } from '@/lib/config';
 import { cn } from '@/lib/cn';
@@ -185,7 +187,9 @@ const activeModelGroups = computed(
 /**
  * A single settings model card. Inpainting categories render one card per
  * model file; the segment category renders one card per whole region model
- * (e.g. MobileSAM bundles an encoder and a decoder that download together).
+ * (e.g. MobileSAM bundles an encoder and a decoder that download together);
+ * the ocr category renders one card per whole OCR bundle (detector,
+ * recognizer and dictionary download together).
  */
 interface SettingsModelCard {
   key: string;
@@ -201,10 +205,12 @@ interface SettingsModelCard {
   bytes: number;
   expectedBytes: number;
   isRegion: boolean;
+  isOcr: boolean;
   isDefaultModel: boolean;
 }
 
 const regionModelsById = new Map(REGION_MODELS.map((region) => [region.id, region]));
+const ocrModelsById = new Map(OCR_MODELS.map((ocr) => [ocr.id, ocr]));
 
 function buildInpaintCard(model: ModelDescriptor): SettingsModelCard {
   const task = modelTasks[model.id];
@@ -221,6 +227,7 @@ function buildInpaintCard(model: ModelDescriptor): SettingsModelCard {
     bytes: task.bytes,
     expectedBytes: model.expectedBytes,
     isRegion: false,
+    isOcr: false,
     isDefaultModel: model.id === defaultModelId.value,
   };
 }
@@ -240,19 +247,45 @@ function buildRegionCard(region: RegionModelDescriptor): SettingsModelCard {
     bytes: tasks.reduce((sum, task) => sum + task.bytes, 0),
     expectedBytes: region.expectedBytes,
     isRegion: true,
+    isOcr: false,
     isDefaultModel: region.id === defaultRegionModelId.value,
+  };
+}
+
+function buildOcrCard(ocr: OcrModelDescriptor): SettingsModelCard {
+  const tasks = ocr.models.map((file) => modelTasks[file.id]);
+  return {
+    key: ocr.id,
+    label: ocr.label,
+    descKey: ocr.descKey,
+    files: ocr.models,
+    selected: true,
+    cached: tasks.every((task) => task.cached),
+    downloading: tasks.some((task) => task.status === 'downloading'),
+    loaded: tasks.reduce((sum, task) => sum + task.loaded, 0),
+    total: tasks.reduce((sum, task) => sum + task.total, 0),
+    bytes: tasks.reduce((sum, task) => sum + task.bytes, 0),
+    expectedBytes: ocr.expectedBytes,
+    isRegion: false,
+    isOcr: true,
+    isDefaultModel: true,
   };
 }
 
 const activeModelCards = computed(() =>
   activeModelGroups.value.map((group) => ({
     group,
-    cards: group.regions
-      ? group.regions.flatMap((region) => {
-          const descriptor = regionModelsById.get(region.id);
-          return descriptor ? [buildRegionCard(descriptor)] : [];
+    cards: group.ocrs
+      ? group.ocrs.flatMap((ocr) => {
+          const descriptor = ocrModelsById.get(ocr.id);
+          return descriptor ? [buildOcrCard(descriptor)] : [];
         })
-      : group.models.map(buildInpaintCard),
+      : group.regions
+        ? group.regions.flatMap((region) => {
+            const descriptor = regionModelsById.get(region.id);
+            return descriptor ? [buildRegionCard(descriptor)] : [];
+          })
+        : group.models.map(buildInpaintCard),
   })),
 );
 
@@ -262,7 +295,9 @@ function cardProgressPercent(card: SettingsModelCard): number {
 }
 
 function modelCategoryLabel(id: ModelCategoryId): string {
-  return id === 'inpaint' ? t('modelTabInpaint') : t('modelTabSegment');
+  if (id === 'inpaint') return t('modelTabInpaint');
+  if (id === 'ocr') return t('modelTabOcr');
+  return t('modelTabSegment');
 }
 
 const cachedModels = computed(() => ALL_MODELS.filter((model) => modelTasks[model.id].cached));
@@ -341,6 +376,7 @@ function handleSetDefaultRegionModel(region: RegionModelDescriptor) {
 
 /** Pin action shared by inpaint file cards and bundled region model cards. */
 function handleCardSetDefault(card: SettingsModelCard) {
+  if (card.isOcr) return;
   if (card.isRegion) {
     const region = regionModelsById.get(card.key);
     if (region) handleSetDefaultRegionModel(region);
@@ -404,6 +440,11 @@ function handleConcurrencyChange(value: number) {
 
 function handleCardSelect(card: SettingsModelCard) {
   if (card.downloading) return;
+  if (card.isOcr) {
+    setEditMode('text');
+    navigate('/');
+    return;
+  }
   if (card.isRegion) {
     if (selectedRegionModelId.value !== card.key) {
       selectedRegionModelId.value = card.key;
@@ -490,6 +531,11 @@ async function handleDownloadModel(model: ModelDescriptor) {
 }
 
 function handleCardDownload(card: SettingsModelCard) {
+  if (card.isOcr) {
+    const ocr = ocrModelsById.get(card.key);
+    if (ocr) void handleDownloadRegionModel(ocr);
+    return;
+  }
   if (card.isRegion) {
     const region = regionModelsById.get(card.key);
     if (region) void handleDownloadRegionModel(region);
@@ -506,6 +552,11 @@ function handleCardDownload(card: SettingsModelCard) {
 }
 
 async function handleCardDelete(card: SettingsModelCard) {
+  if (card.isOcr) {
+    const ocr = ocrModelsById.get(card.key);
+    if (ocr) await handleDeleteRegionModel(ocr);
+    return;
+  }
   if (card.isRegion) {
     const region = regionModelsById.get(card.key);
     if (region) await handleDeleteRegionModel(region);
@@ -515,10 +566,10 @@ async function handleCardDelete(card: SettingsModelCard) {
 }
 
 /**
- * Downloads every file of a region model together so the encoder and decoder
- * land as one unit, mirroring how the SAM worker always loads them together.
+ * Downloads every file of a bundled model (region or OCR) together so its
+ * files land as one unit, mirroring how the workers always load them together.
  */
-async function handleDownloadRegionModel(region: RegionModelDescriptor) {
+async function handleDownloadRegionModel(region: RegionModelDescriptor | OcrModelDescriptor) {
   const tasks = region.models.map((file) => modelTasks[file.id]);
   if (tasks.some((task) => task.status === 'downloading')) return;
   if (tasks.every((task) => task.cached)) {
@@ -603,7 +654,7 @@ async function handleDownloadRegionModel(region: RegionModelDescriptor) {
   }
 }
 
-async function handleDeleteRegionModel(region: RegionModelDescriptor) {
+async function handleDeleteRegionModel(region: RegionModelDescriptor | OcrModelDescriptor) {
   const tasks = region.models.map((file) => modelTasks[file.id]);
   if (!tasks.every((task) => task.cached) || tasks.some((task) => task.status === 'downloading')) {
     return;
@@ -892,6 +943,7 @@ onBeforeUnmount(() => {
                         <Trash class="size-3.5" />
                       </button>
                       <button
+                        v-if="!card.isOcr"
                         type="button"
                         class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                         :class="

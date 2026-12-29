@@ -3,9 +3,10 @@
  * types, descriptions (i18n) and helpers live in `src/lib/config.ts`.
  *
  * Models are nested under `MODEL_CONFIG` by category: `inpaint` (LaMa, MI-GAN,
- * …) and `segment` (SAM-family region detection). Inpainting groups and the
- * single SAM group surface as section headings in the model pickers; the flat
- * `MODELS` list is derived from these groups in `src/lib/config.ts`.
+ * …), `segment` (SAM-family region detection) and `ocr` (text detection +
+ * recognition). Inpainting groups and the single SAM/OCR groups surface as
+ * section headings in the model pickers; the flat `MODELS` list is derived from
+ * these groups in `src/lib/config.ts`.
  */
 import type { ModelCategoryId, ModelGroupDescriptor } from '../lib/config';
 
@@ -367,6 +368,66 @@ export const MODEL_CONFIG = {
                 'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/prompt_encoder_mask_decoder.onnx',
               mirrors: [
                 'https://www.modelscope.cn/models/Rokaa111/sam2-hiera-tiny/resolve/master/onnx/prompt_encoder_mask_decoder.onnx',
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  ocr: [
+    {
+      id: 'pp-ocr',
+      label: 'PP-OCRv5',
+      models: [],
+      ocrs: [
+        {
+          id: 'pp-ocrv5-mobile',
+          label: 'PP-OCRv5 Mobile',
+          descKey: 'modelDescPpOcrDet',
+          models: [
+            {
+              id: 'pp-ocrv5-det-mobile',
+              label: 'PP-OCRv5 Mobile · Det',
+              name: 'ch_PP-OCRv5_det_mobile.onnx',
+              inputSize: 960,
+              expectedBytes: 4_819_576,
+              // DBNet text detector; tensor packing is handled by the OCR
+              // worker, the input kind is only a placeholder for the registry.
+              input: 'image-mask-f32',
+              descKey: 'modelDescPpOcrDet',
+              sources:
+                'https://huggingface.co/m92/rapidocr-pp-ocrv5-mobile-onnx/resolve/main/ch_PP-OCRv5_det_mobile.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx',
+              ],
+            },
+            {
+              id: 'pp-ocrv5-rec-mobile',
+              label: 'PP-OCRv5 Mobile · Rec',
+              name: 'ch_PP-OCRv5_rec_mobile.onnx',
+              inputSize: 48,
+              expectedBytes: 16_631_306,
+              input: 'image-mask-f32',
+              descKey: 'modelDescPpOcrRec',
+              sources:
+                'https://huggingface.co/m92/rapidocr-pp-ocrv5-mobile-onnx/resolve/main/ch_PP-OCRv5_rec_mobile.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv5/rec/ch_PP-OCRv5_rec_mobile.onnx',
+              ],
+            },
+            {
+              id: 'pp-ocrv5-dict',
+              label: 'PP-OCRv5 · Dict',
+              name: 'ppocrv5_dict.txt',
+              inputSize: 0,
+              expectedBytes: 92_395,
+              input: 'image-mask-f32',
+              descKey: 'modelDescPpOcrDict',
+              sources:
+                'https://huggingface.co/opticsWolf/rapidocr-ppocrv5-onnx/resolve/main/ppocrv5_dict.txt',
+              mirrors: [
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv5/rec/ppocrv5_dict.txt',
               ],
             },
           ],

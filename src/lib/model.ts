@@ -272,6 +272,7 @@ async function fetchWithProgress(
   url: string,
   onProgress?: ProgressFn,
   signal?: AbortSignal,
+  minBytes = 1_000_000,
 ): Promise<ArrayBuffer> {
   const response = await fetch(url, { signal });
   if (!response.ok) {
@@ -288,7 +289,7 @@ async function fetchWithProgress(
 
   if (!body) {
     const buffer = await response.arrayBuffer();
-    if (buffer.byteLength < 1_000_000) {
+    if (buffer.byteLength < minBytes) {
       throw new Error(t('errModelInvalidFile', { bytes: buffer.byteLength, url }));
     }
     onProgress?.(buffer.byteLength, buffer.byteLength || total);
@@ -315,7 +316,7 @@ async function fetchWithProgress(
     merged.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  if (merged.byteLength < 1_000_000) {
+  if (merged.byteLength < minBytes) {
     throw new Error(t('errModelInvalidFile', { bytes: merged.byteLength, url }));
   }
   return merged.buffer;
@@ -350,7 +351,10 @@ export async function loadModelBuffer(options: {
 
   for (const source of candidates) {
     try {
-      let buffer = await fetchWithProgress(source.url, onProgress, signal);
+      // Small text assets (e.g. the OCR dictionary) bypass the generic 1 MB
+      // sanity floor; scale the floor down to the model's expected size.
+      const minBytes = Math.min(1_000_000, Math.max(1024, Math.floor(model.expectedBytes / 2)));
+      let buffer = await fetchWithProgress(source.url, onProgress, signal, minBytes);
       if (model.id === 'sam2-tiny-encoder') {
         buffer = stripEmptyValueInfoShapes(buffer);
       }

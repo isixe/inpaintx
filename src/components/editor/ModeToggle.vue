@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, type Component } from 'vue';
-import { Brush, WandSparkles } from '@lucide/vue';
+import { computed, ref, type Component } from 'vue';
+import { Brush, ChevronDown, ChevronUp, ScanText, WandSparkles } from '@lucide/vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { t } from '@/lib/i18n';
 import type { EditMode } from '@/lib/types';
@@ -8,16 +8,33 @@ import type { EditMode } from '@/lib/types';
 const props = defineProps<{
   modelValue: EditMode;
   disabled?: boolean;
+  /** Flush against the top edge of the image area (desktop floating variant). */
+  attached?: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:modelValue': [value: EditMode];
 }>();
 
+const collapsed = ref(false);
+
 const modes = computed<{ value: EditMode; label: string; desc: string; icon: Component }[]>(() => [
   { value: 'paint', label: t('modePaint'), desc: t('modePaintDesc'), icon: Brush },
   { value: 'region', label: t('modeRegion'), desc: t('modeRegionDesc'), icon: WandSparkles },
+  { value: 'text', label: t('modeText'), desc: t('modeTextDesc'), icon: ScanText },
 ]);
+
+const panelClass = computed(() =>
+  props.attached
+    ? 'mt-2 rounded-lg border border-border/80 bg-card/90 shadow-xl backdrop-blur-xl'
+    : 'rounded-lg bg-transparent shadow-none backdrop-blur-none lg:bg-card/90 lg:shadow-xl lg:backdrop-blur-xl',
+);
+
+const collapsedClass = computed(() =>
+  props.attached
+    ? 'h-4 min-w-9 rounded-b-lg border-x border-b border-border/60 bg-card/55 shadow-sm backdrop-blur-md'
+    : 'h-4 min-w-9 rounded-full border border-border/80 bg-card/90 shadow-sm',
+);
 
 function onSelect(value: EditMode) {
   if (value === props.modelValue) return;
@@ -26,27 +43,54 @@ function onSelect(value: EditMode) {
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-0.5 rounded-lg bg-transparent p-1 shadow-none backdrop-blur-none lg:bg-card/90 lg:shadow-xl lg:backdrop-blur-xl"
-    role="group"
-    :aria-label="t('editMode')"
-  >
-    <Tooltip v-for="mode in modes" :key="mode.value" :content="mode.desc" side="bottom">
+  <div class="flex flex-col items-center">
+    <div
+      v-if="!collapsed || !attached"
+      class="flex items-center gap-0.5 p-1"
+      :class="panelClass"
+      role="group"
+      :aria-label="t('editMode')"
+    >
+      <Tooltip v-for="mode in modes" :key="mode.value" :content="mode.desc" side="bottom">
+        <button
+          type="button"
+          class="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50"
+          :class="
+            props.modelValue === mode.value
+              ? 'text-primary shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--primary)_38%,transparent)] hover:text-primary lg:bg-primary/15 lg:hover:bg-primary/20'
+              : 'text-muted-foreground hover:text-foreground'
+          "
+          :aria-pressed="props.modelValue === mode.value"
+          :disabled="props.disabled"
+          @click="onSelect(mode.value)"
+        >
+          <component :is="mode.icon" class="size-3.5" />
+          <span>{{ mode.label }}</span>
+        </button>
+      </Tooltip>
       <button
+        v-if="attached"
         type="button"
-        class="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
-        :class="
-          props.modelValue === mode.value
-            ? 'text-primary shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--primary)_38%,transparent)] lg:bg-primary/15 lg:hover:bg-primary/20 hover:text-primary'
-            : 'text-muted-foreground hover:text-foreground'
-        "
-        :aria-pressed="props.modelValue === mode.value"
-        :disabled="props.disabled"
-        @click="onSelect(mode.value)"
+        class="inline-flex h-7 w-6 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        :aria-label="t('modeCollapse')"
+        :aria-expanded="true"
+        :title="t('modeCollapse')"
+        @click="collapsed = true"
       >
-        <component :is="mode.icon" class="size-3.5" />
-        <span>{{ mode.label }}</span>
+        <ChevronUp class="size-3.5" />
       </button>
-    </Tooltip>
+    </div>
+    <button
+      v-else
+      type="button"
+      class="inline-flex cursor-pointer items-center justify-center text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+      :class="collapsedClass"
+      :aria-label="t('modeExpand')"
+      :aria-expanded="false"
+      :title="t('modeExpand')"
+      @click="collapsed = false"
+    >
+      <ChevronDown class="size-3" />
+    </button>
   </div>
 </template>

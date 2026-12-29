@@ -8,6 +8,7 @@ import {
   ImagePlus,
   LoaderCircle,
   Sparkles,
+  TextSearch,
   Trash,
   Trash2,
 } from '@lucide/vue';
@@ -42,6 +43,16 @@ const props = defineProps<{
   batchTotal: number;
   /** Region mode is active; shows the region detection model selector and AI hint. */
   regionMode?: boolean;
+  /** Text mode is active; shows the text selection panel. */
+  textMode?: boolean;
+  /** Number of OCR-detected text boxes on the active image. */
+  textBoxCount?: number;
+  /** Number of currently selected text boxes. */
+  textBoxSelected?: number;
+  /** True while OCR detection/recognition runs; blocks text panel actions. */
+  textBusy?: boolean;
+  /** Progress label for the running OCR step. */
+  textBusyLabel?: string;
 }>();
 
 const emit = defineEmits<{
@@ -56,11 +67,23 @@ const emit = defineEmits<{
   clearAll: [];
   upload: [];
   toggleGpu: [enabled: boolean];
+  detectText: [];
+  matchText: [query: string];
+  selectAllBoxes: [];
+  clearBoxSelection: [];
+  applyTextBoxes: [];
 }>();
 
 const feather = defineModel<number>('feather', { required: true });
 const outputFormat = defineModel<string>('outputFormat', { required: true });
 const quality = defineModel<number>('quality', { required: true });
+
+const textQuery = ref('');
+
+const boxCount = computed(() => props.textBoxCount ?? 0);
+const boxSelected = computed(() => props.textBoxSelected ?? 0);
+const textLocked = computed(() => props.busy || Boolean(props.textBusy));
+const matchDisabled = computed(() => textLocked.value || textQuery.value.trim().length === 0);
 
 const formatOptions = computed(() => [
   { value: 'image/png', label: t('formatPng') },
@@ -212,6 +235,88 @@ function onFormatChange(value: string) {
 
     <div class="space-y-6 p-4">
       <section class="space-y-3">
+        <div v-if="props.textMode" class="space-y-2.5 rounded-lg border border-border/70 p-3">
+          <div class="flex items-center justify-between gap-2 text-[12px]">
+            <span class="font-medium text-foreground/85">{{ t('sideTextTitle') }}</span>
+            <span class="tabular text-muted-foreground">
+              {{ t('sideTextBoxSelected', { selected: boxSelected, total: boxCount }) }}
+            </span>
+          </div>
+
+          <p v-if="boxCount === 0" class="text-[11px] leading-relaxed text-muted-foreground/80">
+            {{ t('sideTextEmpty') }}
+          </p>
+
+          <div>
+            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{
+              t('sideTextQueryLabel')
+            }}</span>
+            <input
+              v-model="textQuery"
+              type="text"
+              class="h-9 w-full rounded-md border border-border bg-transparent px-3 text-[13px] outline-none transition placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
+              :placeholder="t('sideTextQueryPlaceholder')"
+              :disabled="textLocked"
+              @keydown.enter="emit('matchText', textQuery)"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              class="w-full text-[13px]"
+              :disabled="matchDisabled"
+              @click="emit('matchText', textQuery)"
+            >
+              <TextSearch class="size-3.5" />
+              <span class="truncate">{{ t('sideTextMatch') }}</span>
+            </Button>
+            <Button
+              variant="outline"
+              class="w-full text-[13px]"
+              :disabled="textLocked || boxSelected === 0"
+              @click="emit('applyTextBoxes')"
+            >
+              <Brush class="size-3.5" />
+              <span class="truncate">{{ t('sideTextApply') }}</span>
+            </Button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <Button
+              variant="ghost"
+              class="w-full text-[13px]"
+              :disabled="textLocked || boxCount === 0"
+              @click="emit('selectAllBoxes')"
+            >
+              {{ t('sideTextSelectAll') }}
+            </Button>
+            <Button
+              variant="ghost"
+              class="w-full text-[13px]"
+              :disabled="textLocked || boxSelected === 0"
+              @click="emit('clearBoxSelection')"
+            >
+              {{ t('sideTextClearSelect') }}
+            </Button>
+          </div>
+
+          <Button
+            variant="ghost"
+            class="w-full text-[13px]"
+            :disabled="textLocked"
+            @click="emit('detectText')"
+          >
+            <TextSearch class="size-3.5" />
+            <span class="truncate">{{ t('toolDetectText') }}</span>
+          </Button>
+
+          <div v-if="props.textBusy" class="flex items-center gap-2 text-[12px] text-muted-foreground">
+            <LoaderCircle class="size-3.5 animate-spin" />
+            <span class="truncate">{{ props.textBusyLabel || t('sideTextDetecting') }}</span>
+          </div>
+        </div>
+
         <div v-if="props.regionMode">
           <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideRegionModel') }}</span>
           <Select

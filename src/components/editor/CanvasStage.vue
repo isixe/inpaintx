@@ -4,7 +4,7 @@ import { useEventListener, useResizeObserver } from '@vueuse/core';
 import Slider from '@/components/ui/Slider.vue';
 import { t } from '@/lib/i18n';
 import { hasMaskContent } from '@/lib/mask';
-import type { EditMode, ToolMode } from '@/lib/types';
+import type { EditMode, TextBox, ToolMode } from '@/lib/types';
 
 const MAX_HISTORY = 40;
 const MIN_ZOOM = 0.02;
@@ -23,9 +23,11 @@ const props = withDefaults(
      * (1 = foreground) of the clicked region at the image's original size.
      */
     detectRegion?: (point: { x: number; y: number }) => Promise<Uint8Array | null>;
+    /** OCR-detected text instances shown and interacted with in text mode. */
+    textBoxes?: TextBox[];
     busy?: boolean;
   }>(),
-  { mode: 'paint', detectRegion: undefined },
+  { mode: 'paint', detectRegion: undefined, textBoxes: undefined },
 );
 
 const emit = defineEmits<{
@@ -34,6 +36,8 @@ const emit = defineEmits<{
   'mask-branch': [];
   'view-change': [value: { zoom: number }];
   'update:brushSize': [value: number];
+  'select-box': [id: number];
+  'move-box': [payload: { id: number; dx: number; dy: number }];
 }>();
 
 const containerRef = ref<HTMLDivElement | null>(null);
@@ -57,7 +61,7 @@ const brushMenu = ref<{ x: number; y: number } | null>(null);
 let cursor: { x: number; y: number } | null = null;
 let rafId = 0;
 
-type Interaction = 'idle' | 'paint' | 'pan' | 'pinch' | 'region';
+type Interaction = 'idle' | 'paint' | 'pan' | 'pinch' | 'region' | 'text';
 let interaction: Interaction = 'idle';
 let activePointer: number | null = null;
 let panStart = { x: 0, y: 0, panX: 0, panY: 0 };
@@ -74,6 +78,9 @@ let longPressPoint: { x: number; y: number } | null = null;
 // point the recognition would run from.
 let regionStart: { x: number; y: number } | null = null;
 let regionPoint: { x: number; y: number } | null = null;
+// Text-mode box drag: id plus the accumulated image-space delta since the
+// pointer went down (used for the click-vs-drag threshold and incremental moves).
+let textBoxDrag: { id: number; dx: number; dy: number; start: { x: number; y: number } } | null = null;
 // True while an AI region detection is in flight; blocks re-entrant clicks.
 const detecting = ref(false);
 
@@ -127,6 +134,19 @@ function clampToImage(point: { x: number; y: number }) {
   return { x: clamp(point.x, 0, img.width), y: clamp(point.y, 0, img.height) };
 }
 
+/** Topmost text box containing the image-space point, if any. */
+function hitTestBox(point: { x: number; y: number }): TextBox | null {
+  const boxes = props.textBoxes;
+  if (!boxes) return null;
+  for (let i = boxes.length - 1; i >= 0; i -= 1) {
+    const box = boxes[i];
+    if (point.x >= box.x && point.x <= box.x + box.w && point.y >= box.y && point.y <= box.y + box.h) {
+      return box;
+    }
+  }
+  return null;
+}
+
 function render() {
   const canvas = canvasRef.value;
   const container = containerRef.value;
@@ -178,6 +198,48 @@ function render() {
     ctx.setLineDash([6, 4]);
     ctx.fillRect(x, y, w, h);
     ctx.strokeRect(x, y, w, h);
+    ctx.restore();
+  }
+
+  // Text-mode overlays live in screen space so boxes and labels keep a crisp
+  // constant outline width at any zoom level.
+  if (props.mode === 'text' && props.textBoxes && props.textBoxes.length > 0) {
+    ctx.save();
+    ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < props.textBoxes.length; i += 1) {
+      const box = props.textBoxes[i];
+      const sx = box.x * zoom.value + panX.value;
+      const sy = box.y * zoom.value + panY.value;
+      const sw = box.w * zoom.value;
+      const sh = box.h * zoom.value;
+      if (sw < 2 || sh < 2) continue;
+
+      if (box.selected) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(239,68,68,0.08)';
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ef4444';
+      } else {
+        ctx.setLineDash([5, 4]);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      }
+      ctx.strokeRect(sx, sy, sw, sh);
+
+      const label = box.text ? box.text : `#${i + 1}`;
+      const padX = 4;
+      const labelH = 16;
+      const labelW = ctx.measureText(label).width + padX * 2;
+      let labelY = sy - labelH - 2;
+      if (labelY < 2) labelY = sy + sh + 2;
+      ctx.setLineDash([]);
+      ctx.fillStyle = box.selected ? 'rgba(239,68,68,0.92)' : 'rgba(0,0,0,0.62)';
+      ctx.fillRect(sx, labelY, labelW, labelH);
+      ctx.fillStyle = box.selected ? '#ffffff' : 'rgba(255,255,255,0.92)';
+      ctx.fillText(label, sx + padX, labelY + labelH / 2 + 0.5);
+    }
     ctx.restore();
   }
 
@@ -253,6 +315,7 @@ function startPinch() {
   lastPoint = null;
   regionStart = null;
   regionPoint = null;
+  textBoxDrag = null;
   pinchStart = {
     dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
     midX: (a.x + b.x) / 2 - offsetX,
@@ -454,6 +517,30 @@ async function importMask(blob: Blob) {
   scheduleRender();
 }
 
+/**
+ * Union an external mask blob (e.g. composed from selected OCR text boxes)
+ * into the current mask and record it as a new history entry, so text
+ * selection composes with existing brush strokes instead of replacing them.
+ */
+async function applyMaskUnion(blob: Blob) {
+  if (!maskCanvas || !maskCtx || !tintCanvas) return;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(blob);
+  } catch {
+    return;
+  }
+  maskCtx.save();
+  maskCtx.globalCompositeOperation = 'source-over';
+  maskCtx.imageSmoothingEnabled = true;
+  maskCtx.imageSmoothingQuality = 'high';
+  maskCtx.drawImage(bitmap, 0, 0, maskCanvas.width, maskCanvas.height);
+  maskCtx.restore();
+  bitmap.close();
+  rebuildTint();
+  await commitStroke();
+}
+
 function paintDot(point: { x: number; y: number }) {
   if (!maskCtx || !tintCtx) return;
   const radius = props.brushSize / 2;
@@ -629,6 +716,18 @@ function onPointerDown(event: PointerEvent) {
   canvas.setPointerCapture(event.pointerId);
   activePointer = event.pointerId;
 
+  // Text mode: pressing a detected box starts a drag (a still release later
+  // toggles its selection); presses on the background fall through to panning.
+  if (props.mode === 'text' && props.textBoxes && props.textBoxes.length > 0) {
+    const raw = toImagePoint(event.clientX, event.clientY);
+    const hit = raw ? hitTestBox(raw) : null;
+    if (hit && raw) {
+      interaction = 'text';
+      textBoxDrag = { id: hit.id, dx: 0, dy: 0, start: raw };
+      return;
+    }
+  }
+
   // Region mode turns a still click into AI region detection; panning requires
   // the pan tool. The eraser tool paints mask subtraction like it does in paint
   // mode.
@@ -716,6 +815,22 @@ function onPointerMove(event: PointerEvent) {
     return;
   }
 
+  // Text-mode drag: stream incremental image-space deltas; the parent moves
+  // the box, and this component re-renders from the reactive prop.
+  if (interaction === 'text' && textBoxDrag && raw) {
+    const dx = raw.x - textBoxDrag.start.x;
+    const dy = raw.y - textBoxDrag.start.y;
+    const stepX = dx - textBoxDrag.dx;
+    const stepY = dy - textBoxDrag.dy;
+    if (stepX !== 0 || stepY !== 0) {
+      emit('move-box', { id: textBoxDrag.id, dx: stepX, dy: stepY });
+      textBoxDrag.dx = dx;
+      textBoxDrag.dy = dy;
+    }
+    scheduleRender();
+    return;
+  }
+
   if (interaction === 'paint' && raw) {
     const point = clampToImage(raw);
     if (props.tool === 'rect') {
@@ -773,6 +888,15 @@ function finishInteraction(event?: PointerEvent) {
     regionPoint = null;
     // Only a still click recognizes; drags cleared the pending point.
     if (point && event?.type === 'pointerup') void runRegionDetection(point);
+  }
+
+  if (interaction === 'text') {
+    const drag = textBoxDrag;
+    textBoxDrag = null;
+    // A still click toggles the box's selection; drags only moved it.
+    if (drag && event?.type === 'pointerup' && Math.hypot(drag.dx, drag.dy) < 4) {
+      emit('select-box', drag.id);
+    }
   }
 
   interaction = 'idle';
@@ -941,7 +1065,17 @@ watch(
   (mode) => {
     // Mode switches never touch the mask; only the pending brush menu is dropped.
     if (mode === 'region') brushMenu.value = null;
+    textBoxDrag = null;
+    scheduleRender();
   },
+);
+
+// Box mutations (selection toggles, drag moves) arrive through the reactive
+// prop; re-render the overlay whenever any of them changes.
+watch(
+  () => props.textBoxes,
+  () => scheduleRender(),
+  { deep: true },
 );
 
 // Reactive viewport resizing, wheel zoom and keyboard shortcuts; disposed with the scope.
@@ -972,6 +1106,7 @@ defineExpose({
     return snapshotMask();
   },
   importMask,
+  applyMaskUnion,
 });
 </script>
 

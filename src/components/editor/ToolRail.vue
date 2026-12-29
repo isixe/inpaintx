@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { computed, type Component } from 'vue';
-import { Brush, Crosshair, Eraser, Hand, Redo2, Scan, SquareDashed, Trash, Undo2 } from '@lucide/vue';
+import {
+  Brush,
+  Crosshair,
+  Eraser,
+  Hand,
+  Redo2,
+  Scan,
+  ScanText,
+  SquareDashed,
+  Trash,
+  Undo2,
+} from '@lucide/vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { cn } from '@/lib/cn';
 import type { ToolMode } from '@/lib/types';
@@ -14,6 +25,8 @@ const props = defineProps<{
   disabled?: boolean;
   /** True while the editor is in region mode: brush becomes region selection. */
   regionMode?: boolean;
+  /** True while the editor is in text mode: only pan + text detection are offered. */
+  textMode?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -22,16 +35,22 @@ const emit = defineEmits<{
   undo: [];
   redo: [];
   fit: [];
+  detect: [];
 }>();
 
-const tools = computed<{ value: ToolMode; label: string; icon: Component }[]>(() => [
-  { value: 'pan', label: t('toolPan'), icon: Hand },
-  props.regionMode
-    ? { value: 'brush', label: t('toolSelectRegion'), icon: Crosshair }
-    : { value: 'brush', label: t('toolBrush'), icon: Brush },
-  { value: 'rect', label: t('toolRect'), icon: SquareDashed },
-  { value: 'erase', label: t('toolErase'), icon: Eraser },
-]);
+const tools = computed<{ value: ToolMode; label: string; icon: Component }[]>(() => {
+  if (props.textMode) {
+    return [{ value: 'pan', label: t('toolPan'), icon: Hand }];
+  }
+  return [
+    { value: 'pan', label: t('toolPan'), icon: Hand },
+    props.regionMode
+      ? { value: 'brush', label: t('toolSelectRegion'), icon: Crosshair }
+      : { value: 'brush', label: t('toolBrush'), icon: Brush },
+    { value: 'rect', label: t('toolRect'), icon: SquareDashed },
+    { value: 'erase', label: t('toolErase'), icon: Eraser },
+  ];
+});
 
 const itemClass =
   'relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-35';
@@ -63,6 +82,18 @@ function onSelect(value: ToolMode) {
         @click="onSelect(item.value)"
       >
         <component :is="item.icon" class="size-[18px]" />
+      </button>
+    </Tooltip>
+
+    <Tooltip v-if="props.textMode" :content="t('toolDetectText')" side="left">
+      <button
+        type="button"
+        :aria-label="t('toolDetectText')"
+        :disabled="props.disabled"
+        :class="itemClass"
+        @click="emit('detect')"
+      >
+        <ScanText class="size-[18px]" />
       </button>
     </Tooltip>
 

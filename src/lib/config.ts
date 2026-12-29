@@ -32,7 +32,10 @@ export type ModelDescKey =
   | 'modelDescEfficientSamS'
   | 'modelDescSam2Tiny'
   | 'modelDescRepvitSam'
-  | 'modelDescEfficientVitSam';
+  | 'modelDescEfficientVitSam'
+  | 'modelDescPpOcrDet'
+  | 'modelDescPpOcrRec'
+  | 'modelDescPpOcrDict';
 
 /** Tensor protocol implemented by the region detection worker. */
 export type RegionModelKind =
@@ -77,6 +80,17 @@ export interface RegionModelConfig {
   models: ModelDescriptor[];
 }
 
+/** One OCR model bundle inside the OCR model group (detector + recognizer + dict). */
+export interface OcrModelConfig {
+  id: string;
+  /** Brand/name, intentionally not translated. */
+  label: string;
+  /** Description shown in the model picker/card. */
+  descKey: ModelDescKey;
+  /** Model files that make up the model; downloaded and cached together. */
+  models: ModelDescriptor[];
+}
+
 /** A model family (e.g. LaMa, MI-GAN, SAM) shown as a section heading in pickers. */
 export interface ModelGroupDescriptor {
   id: string;
@@ -85,9 +99,11 @@ export interface ModelGroupDescriptor {
   models: ModelDescriptor[];
   /** Segment groups only: region model bundles grouped under this heading. */
   regions?: RegionModelConfig[];
+  /** OCR groups only: OCR model bundles grouped under this heading. */
+  ocrs?: OcrModelConfig[];
 }
 
-export type ModelCategoryId = 'inpaint' | 'segment';
+export type ModelCategoryId = 'inpaint' | 'segment' | 'ocr';
 
 /** A task category (tab in settings) holding one or more model groups. */
 export interface ModelCategoryDescriptor {
@@ -101,13 +117,17 @@ export const MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_CONFIG.inpaint;
 /** Region segmentation model group (SAM-family click detection). */
 export const SAM_MODEL_GROUP: ModelGroupDescriptor = MODEL_CONFIG.segment[0];
 
+/** OCR model group (text detection + recognition bundles). */
+export const OCR_MODEL_GROUP: ModelGroupDescriptor = MODEL_CONFIG.ocr[0];
+
 /** Flat view over all inpainting models, preserving group order. */
 export const MODELS: ModelDescriptor[] = MODEL_GROUPS.flatMap((group) => group.models);
 
-/** Settings tabs: inpainting models vs. region segmentation models. */
+/** Settings tabs: inpainting models vs. region segmentation vs. OCR models. */
 export const MODEL_CATEGORIES: ModelCategoryDescriptor[] = [
   { id: 'inpaint', groups: MODEL_CONFIG.inpaint },
   { id: 'segment', groups: MODEL_CONFIG.segment },
+  { id: 'ocr', groups: MODEL_CONFIG.ocr },
 ];
 
 /** Flat view over every model listed in settings (all categories). */
@@ -115,6 +135,7 @@ export const ALL_MODELS: ModelDescriptor[] = MODEL_CATEGORIES.flatMap((category)
   category.groups.flatMap((group) => [
     ...group.models,
     ...(group.regions ?? []).flatMap((region) => region.models),
+    ...(group.ocrs ?? []).flatMap((ocr) => ocr.models),
   ]),
 );
 
@@ -151,6 +172,39 @@ export function getRegionModelById(id: string | null | undefined): RegionModelDe
 export const DEFAULT_REGION_MODEL_ID = REGION_MODELS[0].id;
 export const REGION_MODEL_ID_STORAGE_KEY = 'inpaintx.region-model';
 export const DEFAULT_REGION_MODEL_ID_STORAGE_KEY = 'inpaintx.default-region-model';
+
+/** One selectable OCR model (detector + recognizer + dictionary bundle). */
+export interface OcrModelDescriptor {
+  id: string;
+  /** Brand/name, intentionally not translated. */
+  label: string;
+  descKey: ModelDescKey;
+  /** Model files that make up the model; downloaded and cached together. */
+  models: ModelDescriptor[];
+  detector: ModelDescriptor;
+  recognizer: ModelDescriptor;
+  /** Plain-text character dictionary for the recognizer's CTC output. */
+  dictionary: ModelDescriptor;
+  expectedBytes: number;
+}
+
+/** OCR models offered in the editor's text mode. */
+export const OCR_MODELS: OcrModelDescriptor[] = (OCR_MODEL_GROUP.ocrs ?? []).map((ocr) => ({
+  id: ocr.id,
+  label: ocr.label,
+  descKey: ocr.descKey,
+  models: ocr.models,
+  detector: ocr.models[0],
+  recognizer: ocr.models[1],
+  dictionary: ocr.models[2],
+  expectedBytes: ocr.models.reduce((sum, model) => sum + model.expectedBytes, 0),
+}));
+
+export function getOcrModelById(id: string | null | undefined): OcrModelDescriptor {
+  return OCR_MODELS.find((model) => model.id === id) ?? OCR_MODELS[0];
+}
+
+export const DEFAULT_OCR_MODEL_ID = OCR_MODELS[0].id;
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;

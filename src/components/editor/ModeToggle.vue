@@ -33,7 +33,7 @@ function onSelect(value: EditMode) {
         class="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
         :class="
           props.modelValue === mode.value
-            ? 'bg-accent text-foreground'
+            ? 'bg-primary/15 text-primary shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--primary)_38%,transparent)] hover:bg-primary/20 hover:text-primary'
             : 'text-muted-foreground hover:text-foreground'
         "
         :aria-pressed="props.modelValue === mode.value"

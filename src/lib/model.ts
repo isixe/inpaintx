@@ -3,6 +3,7 @@ import {
   DEFAULT_MODEL_ID_STORAGE_KEY,
   REGION_MODEL_ID_STORAGE_KEY,
   DEFAULT_REGION_MODEL_ID,
+  DEFAULT_REGION_MODEL_ID_STORAGE_KEY,
   MODELS,
   REGION_MODELS,
   DEFAULT_MODEL_ID,
@@ -158,7 +159,26 @@ export function persistSelectedRegionModelId(id: string): void {
 export function initialRegionModelId(): string {
   const selectedId = readSelectedRegionModelId();
   if (selectedId && REGION_MODELS.some((model) => model.id === selectedId)) return selectedId;
-  return DEFAULT_REGION_MODEL_ID;
+  return readDefaultRegionModelId();
+}
+
+export function readDefaultRegionModelId(): string {
+  try {
+    const raw = localStorage.getItem(DEFAULT_REGION_MODEL_ID_STORAGE_KEY);
+    if (raw && REGION_MODELS.some((model) => model.id === raw)) return raw;
+    return DEFAULT_REGION_MODEL_ID;
+  } catch (error) {
+    console.warn(t('warnReadDefaultModel'), error);
+    return DEFAULT_REGION_MODEL_ID;
+  }
+}
+
+export function persistDefaultRegionModelId(id: string): void {
+  try {
+    localStorage.setItem(DEFAULT_REGION_MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn(t('warnSaveDefaultModel'), error);
+  }
 }
 
 export function readDefaultModelId(): string {

@@ -63,9 +63,11 @@ import {
   inspectCachedModel,
   loadModelBuffer,
   persistDefaultModelId,
+  persistDefaultRegionModelId,
   persistSelectedModelId,
   persistSelectedRegionModelId,
   readDefaultModelId,
+  readDefaultRegionModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
 import {
@@ -173,12 +175,12 @@ const modelTasks = reactive<Record<string, ModelTask>>(
 const selectedModelId = ref(initialModelId());
 const selectedRegionModelId = ref(initialRegionModelId());
 const defaultModelId = ref(readDefaultModelId());
+const defaultRegionModelId = ref(readDefaultRegionModelId());
 
 const activeModelCategory = ref<ModelCategoryId>('inpaint');
 const activeModelGroups = computed(
   () => MODEL_CATEGORIES.find((category) => category.id === activeModelCategory.value)?.groups ?? [],
 );
-const isInpaintCategory = computed(() => activeModelCategory.value === 'inpaint');
 
 /**
  * A single settings model card. Inpainting categories render one card per
@@ -238,7 +240,7 @@ function buildRegionCard(region: RegionModelDescriptor): SettingsModelCard {
     bytes: tasks.reduce((sum, task) => sum + task.bytes, 0),
     expectedBytes: region.expectedBytes,
     isRegion: true,
-    isDefaultModel: false,
+    isDefaultModel: region.id === defaultRegionModelId.value,
   };
 }
 
@@ -328,6 +330,23 @@ function handleSetDefaultModel(model: ModelDescriptor) {
   defaultModelId.value = model.id;
   persistDefaultModelId(model.id);
   showToast(t('toastDefaultModelSet', { label: model.label }), 'success');
+}
+
+function handleSetDefaultRegionModel(region: RegionModelDescriptor) {
+  if (defaultRegionModelId.value === region.id) return;
+  defaultRegionModelId.value = region.id;
+  persistDefaultRegionModelId(region.id);
+  showToast(t('toastDefaultModelSet', { label: region.label }), 'success');
+}
+
+/** Pin action shared by inpaint file cards and bundled region model cards. */
+function handleCardSetDefault(card: SettingsModelCard) {
+  if (card.isRegion) {
+    const region = regionModelsById.get(card.key);
+    if (region) handleSetDefaultRegionModel(region);
+    return;
+  }
+  handleSetDefaultModel(card.files[0]);
 }
 
 function handleToggleGpu(enabled: boolean) {
@@ -873,7 +892,6 @@ onBeforeUnmount(() => {
                         <Trash class="size-3.5" />
                       </button>
                       <button
-                        v-if="isInpaintCategory"
                         type="button"
                         class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                         :class="
@@ -882,7 +900,7 @@ onBeforeUnmount(() => {
                         :aria-pressed="card.isDefaultModel"
                         :aria-label="t('setDefaultModel', { label: card.label })"
                         :title="t('setDefaultModel', { label: card.label })"
-                        @click.stop="handleSetDefaultModel(card.files[0])"
+                        @click.stop="handleCardSetDefault(card)"
                       >
                         <Pin class="size-3.5" :fill="card.isDefaultModel ? 'currentColor' : 'none'" />
                       </button>

@@ -150,6 +150,7 @@ export function getRegionModelById(id: string | null | undefined): RegionModelDe
 
 export const DEFAULT_REGION_MODEL_ID = REGION_MODELS[0].id;
 export const REGION_MODEL_ID_STORAGE_KEY = 'inpaintx.region-model';
+export const DEFAULT_REGION_MODEL_ID_STORAGE_KEY = 'inpaintx.default-region-model';
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;

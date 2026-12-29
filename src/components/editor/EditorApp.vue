@@ -1019,7 +1019,6 @@ async function runTextDetection() {
       text: null,
       recognized: false,
       selected: false,
-      mask: box.mask,
     }));
   } catch (error) {
     if (token === ocrRunToken) {
@@ -1113,9 +1112,8 @@ function onMoveBox(payload: { id: number; dx: number; dy: number }) {
 }
 
 /**
- * Paints every selected box's full-rectangle mask as white shapes on a
- * transparent canvas and unions it into the existing mask instead of replacing
- * it.
+ * Paints every selected text box rectangle with a brush pass into the existing
+ * mask canvas (unioned, not replacing previous strokes).
  */
 async function applySelectedTextMask() {
   const item = activeItem.value;
@@ -1127,32 +1125,7 @@ async function applySelectedTextMask() {
     return;
   }
 
-  const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
-  const context = canvas.getContext('2d');
-  if (!context) return;
-  const boxCanvas = document.createElement('canvas');
-  for (const box of selected) {
-    boxCanvas.width = box.w;
-    boxCanvas.height = box.h;
-    const boxContext = boxCanvas.getContext('2d');
-    if (!boxContext) continue;
-    const image = boxContext.createImageData(box.w, box.h);
-    const pixels = image.data;
-    for (let i = 0; i < box.mask.length; i += 1) {
-      if (!box.mask[i]) continue;
-      const offset = i * 4;
-      pixels[offset] = 255;
-      pixels[offset + 1] = 255;
-      pixels[offset + 2] = 255;
-      pixels[offset + 3] = 255;
-    }
-    boxContext.putImageData(image, 0, 0);
-    context.drawImage(boxCanvas, box.x, box.y);
-  }
-  const blob = await canvasToBlob(canvas, 'image/png');
-  await canvasStage.value?.applyMaskUnion(blob);
+  await canvasStage.value?.applyTextMasks(selected);
   showToast(t('toastOcrApplyDone'), 'success');
 }
 

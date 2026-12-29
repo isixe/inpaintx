@@ -517,30 +517,6 @@ async function importMask(blob: Blob) {
   scheduleRender();
 }
 
-/**
- * Union an external mask blob (e.g. composed from selected OCR text boxes)
- * into the current mask and record it as a new history entry, so text
- * selection composes with existing brush strokes instead of replacing them.
- */
-async function applyMaskUnion(blob: Blob) {
-  if (!maskCanvas || !maskCtx || !tintCanvas) return;
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(blob);
-  } catch {
-    return;
-  }
-  maskCtx.save();
-  maskCtx.globalCompositeOperation = 'source-over';
-  maskCtx.imageSmoothingEnabled = true;
-  maskCtx.imageSmoothingQuality = 'high';
-  maskCtx.drawImage(bitmap, 0, 0, maskCanvas.width, maskCanvas.height);
-  maskCtx.restore();
-  bitmap.close();
-  rebuildTint();
-  await commitStroke();
-}
-
 function paintDot(point: { x: number; y: number }) {
   if (!maskCtx || !tintCtx) return;
   const radius = props.brushSize / 2;
@@ -616,13 +592,13 @@ function fillRectMask(start: { x: number; y: number }, end: { x: number; y: numb
 }
 
 /**
- * Re-paints a recognized region as horizontal round brush strokes using the
- * current brush size. This gives region masks the same stroke geometry and
- * softened edge as manual brush strokes instead of a hard pixel outline.
+ * Paints a binary mask as horizontal round brush strokes. Used by region
+ * detection and text selection so generated masks share the same stroke
+ * geometry and softened edge as manual brush strokes.
  */
-function paintRegionWithBrush(mask: Uint8Array, width: number, height: number) {
+function paintMaskWithBrush(mask: Uint8Array, width: number, height: number, diameter: number) {
   if (!maskCtx || !tintCtx) return;
-  const diameter = Math.max(1, props.brushSize);
+  diameter = Math.max(1, diameter);
   const radius = diameter / 2;
 
   const strokeRuns = (ctx: CanvasRenderingContext2D, color: string) => {
@@ -664,6 +640,37 @@ function paintRegionWithBrush(mask: Uint8Array, width: number, height: number) {
 
   strokeRuns(maskCtx, '#ffffff');
   strokeRuns(tintCtx, '#ef4444');
+}
+
+/**
+ * Re-paints a recognized region as horizontal round brush strokes using the
+ * current brush size.
+ */
+function paintRegionWithBrush(mask: Uint8Array, width: number, height: number) {
+  paintMaskWithBrush(mask, width, height, props.brushSize);
+}
+
+/**
+ * Paints the full rectangles of selected OCR text boxes as round brush strokes
+ * with the current brush size, unioning them into the existing mask.
+ */
+async function applyTextMasks(boxes: TextBox[]) {
+  const img = props.image;
+  if (!img || !maskCtx || !tintCtx || !boxes.length) return;
+  const combined = new Uint8Array(img.width * img.height);
+  for (const box of boxes) {
+    if (box.w <= 0 || box.h <= 0) continue;
+    const x0 = Math.max(0, box.x);
+    const y0 = Math.max(0, box.y);
+    const x1 = Math.min(img.width, box.x + box.w);
+    const y1 = Math.min(img.height, box.y + box.h);
+    if (x1 <= x0 || y1 <= y0) continue;
+    for (let y = y0; y < y1; y += 1) {
+      combined.fill(1, y * img.width + x0, y * img.width + x1);
+    }
+  }
+  paintMaskWithBrush(combined, img.width, img.height, props.brushSize);
+  await commitStroke();
 }
 
 /** Detect the AI-segmented region under a click and union it into the mask. */
@@ -1106,7 +1113,7 @@ defineExpose({
     return snapshotMask();
   },
   importMask,
-  applyMaskUnion,
+  applyTextMasks,
 });
 </script>
 

@@ -8,10 +8,9 @@ export type ToolMode = 'brush' | 'rect' | 'erase' | 'pan';
 export type EditMode = 'paint' | 'region' | 'text';
 
 /**
- * One OCR-detected text instance. `x/y/w/h` is the box at the image's original
- * resolution (already includes the unclip expansion); `mask` is the binary
- * full-box mask (all 1 = whole box) relative to the box origin. When the user
- * drags the box, `x/y` shift while `mask` stays relative to `x/y`.
+ * One OCR-detected text instance. `x/y/w/h` is the full text box at the
+ * image's original resolution (already includes the unclip expansion). When
+ * the user drags the box, `x/y` shift with it.
  */
 export interface TextBox {
   id: number;
@@ -26,8 +25,6 @@ export interface TextBox {
   /** True once `text` has been filled by the recognizer. */
   recognized: boolean;
   selected: boolean;
-  /** Binary mask (w × h, all 1 = whole box) relative to the box origin. */
-  mask: Uint8Array;
 }
 
 export type OutputFormat = 'image/png' | 'image/jpeg' | 'image/webp';

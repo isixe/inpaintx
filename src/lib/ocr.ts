@@ -20,8 +20,6 @@ export interface OcrBox {
   h: number;
   /** Mean detector confidence of the text component, 0..1. */
   score: number;
-  /** Binary mask (w × h, all 1 = whole box) relative to the box origin. */
-  mask: Uint8Array;
 }
 
 export interface OcrStatus {

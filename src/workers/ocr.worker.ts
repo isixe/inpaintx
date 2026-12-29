@@ -275,7 +275,6 @@ async function handleDetect(message: DetectMessage) {
     w: number;
     h: number;
     score: number;
-    mask: Uint8Array;
   }
   const boxes: OutBox[] = [];
 
@@ -302,26 +301,20 @@ async function handleDetect(message: DetectMessage) {
     const bh = y1 - y0;
     if (bw < 2 || bh < 2) continue;
 
-    // The whole expanded box rectangle is used as the mask region.
-    boxes.push({
-      x: x0,
-      y: y0,
-      w: bw,
-      h: bh,
-      score,
-      mask: new Uint8Array(bw * bh).fill(1),
-    });
+    boxes.push({ x: x0, y: y0, w: bw, h: bh, score });
     if (boxes.length >= MAX_BOXES) break;
   }
 
   // Stable top-to-bottom, left-to-right order.
   boxes.sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
 
-  const transfers = boxes.map((box) => box.mask.buffer);
-  self.postMessage(
-    { type: 'result', id: message.id, phase: 'detect', ms: performance.now() - started, boxes },
-    transfers,
-  );
+  self.postMessage({
+    type: 'result',
+    id: message.id,
+    phase: 'detect',
+    ms: performance.now() - started,
+    boxes,
+  });
 }
 
 /**

@@ -755,7 +755,7 @@ onBeforeUnmount(() => {
               <div
                 role="tablist"
                 :aria-label="t('sectionModel')"
-                class="mb-4 inline-flex items-center gap-1 rounded-xl border border-border/70 bg-muted/40 p-1"
+                class="mb-4 inline-flex items-center gap-1 rounded-xl border border-border/70 bg-muted/60 p-1"
               >
                 <button
                   v-for="category in MODEL_CATEGORIES"
@@ -767,7 +767,7 @@ onBeforeUnmount(() => {
                     cn(
                       'rounded-lg px-3 py-1.5 text-[12px] font-medium transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none',
                       activeModelCategory === category.id
-                        ? 'bg-background text-foreground shadow-sm ring-1 ring-border/70'
+                        ? 'bg-primary/10 text-primary ring-1 ring-primary/25'
                         : 'text-muted-foreground hover:text-foreground',
                     )
                   "

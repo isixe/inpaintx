@@ -298,7 +298,7 @@ function onFormatChange(value: string) {
 
             <Button
               variant="ghost"
-              class="w-full bg-emerald-500/15 text-[13px] text-emerald-700 hover:bg-emerald-500/25 hover:text-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-500/25"
+              class="w-full bg-emerald-100 text-[13px] text-emerald-700 hover:bg-emerald-200 hover:text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
               :disabled="textLocked"
               @click="emit('detectText')"
             >

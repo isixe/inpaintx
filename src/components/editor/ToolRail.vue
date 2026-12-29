@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { computed, type Component } from 'vue';
-import { Brush, Eraser, Hand, MousePointer2, Redo2, Scan, SquareDashed, Trash, Undo2 } from '@lucide/vue';
+import { Brush, Crosshair, Eraser, Hand, Redo2, Scan, SquareDashed, Trash, Undo2 } from '@lucide/vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { cn } from '@/lib/cn';
 import type { ToolMode } from '@/lib/types';
@@ -27,7 +27,7 @@ const emit = defineEmits<{
 const tools = computed<{ value: ToolMode; label: string; icon: Component }[]>(() => [
   { value: 'pan', label: t('toolPan'), icon: Hand },
   props.regionMode
-    ? { value: 'brush', label: t('toolSelectRegion'), icon: MousePointer2 }
+    ? { value: 'brush', label: t('toolSelectRegion'), icon: Crosshair }
     : { value: 'brush', label: t('toolBrush'), icon: Brush },
   { value: 'rect', label: t('toolRect'), icon: SquareDashed },
   { value: 'erase', label: t('toolErase'), icon: Eraser },

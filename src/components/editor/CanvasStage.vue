@@ -629,9 +629,9 @@ function onPointerDown(event: PointerEvent) {
   canvas.setPointerCapture(event.pointerId);
   activePointer = event.pointerId;
 
-  // Region mode turns a plain click into AI region detection; a drag past a
-  // few pixels (converted in onPointerMove) still pans. The eraser tool paints
-  // mask subtraction like it does in paint mode.
+  // Region mode turns a still click into AI region detection; panning requires
+  // the pan tool. The eraser tool paints mask subtraction like it does in paint
+  // mode.
   if (!wantPan && regionSelecting.value) {
     const raw = toImagePoint(event.clientX, event.clientY);
     if (!raw) return;
@@ -700,12 +700,10 @@ function onPointerMove(event: PointerEvent) {
   const raw = toImagePoint(event.clientX, event.clientY);
   emitView();
 
-  // A region-mode drag past a few pixels becomes a pan; a still click detects.
+  // A region-mode drag past a few pixels cancels the pending click, so only a
+  // still click runs detection; panning is reserved for the pan tool.
   if (interaction === 'region' && regionStart) {
     if (Math.hypot(event.clientX - regionStart.x, event.clientY - regionStart.y) > 6) {
-      interaction = 'pan';
-      isPanning.value = true;
-      panStart = { x: regionStart.x, y: regionStart.y, panX: panX.value, panY: panY.value };
       regionStart = null;
       regionPoint = null;
     }
@@ -773,7 +771,7 @@ function finishInteraction(event?: PointerEvent) {
     regionStart = null;
     const point = regionPoint;
     regionPoint = null;
-    // Only a still click recognizes; drags were already converted to pans.
+    // Only a still click recognizes; drags cleared the pending point.
     if (point && event?.type === 'pointerup') void runRegionDetection(point);
   }
 

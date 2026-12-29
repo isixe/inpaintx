@@ -59,7 +59,7 @@ export type ModelTensors =
   | { kind: 'image-mask-f32'; image: Float32Array; mask: Float32Array }
   | { kind: 'image-mask-u8'; image: Uint8Array; mask: Uint8Array };
 
-import { MODEL_GROUPS as MODEL_DATA, SAM_MODEL_GROUPS as SAM_GROUP_DATA } from '../config/models';
+import { MODEL_CONFIG } from '../config/models';
 
 /** A model family (e.g. LaMa, MI-GAN) shown as a section heading in pickers. */
 export interface ModelGroupDescriptor {
@@ -81,15 +81,19 @@ export interface ModelCategoryDescriptor {
   groups: ModelGroupDescriptor[];
 }
 
-export const MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_DATA;
+/** Inpainting model groups (MI-GAN, LaMa, …). */
+export const MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_CONFIG.inpaint;
+
+/** Region segmentation model groups (SAM-family click detection). */
+export const SAM_MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_CONFIG.segment;
 
 /** Flat view over all inpainting models, preserving group order. */
 export const MODELS: ModelDescriptor[] = MODEL_GROUPS.flatMap((group) => group.models);
 
 /** Settings tabs: inpainting models vs. region segmentation models. */
 export const MODEL_CATEGORIES: ModelCategoryDescriptor[] = [
-  { id: 'inpaint', groups: MODEL_GROUPS },
-  { id: 'segment', groups: SAM_GROUP_DATA },
+  { id: 'inpaint', groups: MODEL_CONFIG.inpaint },
+  { id: 'segment', groups: MODEL_CONFIG.segment },
 ];
 
 /** Flat view over every model listed in settings (all categories). */
@@ -111,10 +115,8 @@ export interface RegionModelDescriptor {
   expectedBytes: number;
 }
 
-const segmentGroups = MODEL_CATEGORIES.find((category) => category.id === 'segment')?.groups ?? [];
-
 /** Region detection models offered in the editor's model picker. */
-export const REGION_MODELS: RegionModelDescriptor[] = segmentGroups.map((group) => ({
+export const REGION_MODELS: RegionModelDescriptor[] = SAM_MODEL_GROUPS.map((group) => ({
   id: group.id,
   label: group.label,
   kind: group.kind ?? 'mobilesam',

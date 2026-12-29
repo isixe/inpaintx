@@ -86,7 +86,6 @@ export const MODEL_CONFIG = {
       label: 'SAM',
       models: [],
       regions: [
-        // Ordered by total download size ascending; the first entry is the default.
         {
           id: 'edgesam',
           label: 'EdgeSAM 3×',
@@ -194,40 +193,6 @@ export const MODEL_CONFIG = {
           ],
         },
         {
-          id: 'mobilesam',
-          label: 'MobileSAM',
-          kind: 'mobilesam',
-          descKey: 'modelDescSamRegion',
-          models: [
-            {
-              id: 'sam-encoder',
-              label: 'MobileSAM · Encoder',
-              name: 'mobile_sam_encoder.onnx',
-              inputSize: 1024,
-              expectedBytes: 28_016_162,
-              input: 'image-mask-f32',
-              descKey: 'modelDescSamEncoder',
-              sources: 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main/mobile_sam_encoder.onnx',
-              mirrors: [
-                'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/mobile_sam_encoder.onnx',
-              ],
-            },
-            {
-              id: 'sam-decoder',
-              label: 'MobileSAM · Decoder',
-              name: 'mobile_sam_decoder.onnx',
-              inputSize: 1024,
-              expectedBytes: 16_500_644,
-              input: 'image-mask-f32',
-              descKey: 'modelDescSamDecoder',
-              sources: 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main/mobile_sam_decoder.onnx',
-              mirrors: [
-                'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/mobile_sam_decoder.onnx',
-              ],
-            },
-          ],
-        },
-        {
           id: 'efficientsam-s',
           label: 'EfficientSAM-S',
           kind: 'efficientsam',
@@ -259,6 +224,40 @@ export const MODEL_CONFIG = {
                 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_s_decoder.onnx',
               mirrors: [
                 'https://www.modelscope.cn/models/Rokaa111/EfficientSAM/resolve/master/efficientsam_s_decoder.onnx',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'mobilesam',
+          label: 'MobileSAM',
+          kind: 'mobilesam',
+          descKey: 'modelDescSamRegion',
+          models: [
+            {
+              id: 'sam-encoder',
+              label: 'MobileSAM · Encoder',
+              name: 'mobile_sam_encoder.onnx',
+              inputSize: 1024,
+              expectedBytes: 28_016_162,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamEncoder',
+              sources: 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main/mobile_sam_encoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/mobile_sam_encoder.onnx',
+              ],
+            },
+            {
+              id: 'sam-decoder',
+              label: 'MobileSAM · Decoder',
+              name: 'mobile_sam_decoder.onnx',
+              inputSize: 1024,
+              expectedBytes: 16_500_644,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamDecoder',
+              sources: 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main/mobile_sam_decoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/mobile_sam_decoder.onnx',
               ],
             },
           ],

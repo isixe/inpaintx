@@ -235,22 +235,18 @@ function onFormatChange(value: string) {
 
     <div class="space-y-6 p-4">
       <section class="space-y-3">
-        <div v-if="props.textMode" class="space-y-2.5 rounded-lg border border-border/70 p-3">
-          <div class="flex items-center justify-between gap-2 text-[12px]">
-            <span class="font-medium text-foreground/85">{{ t('sideTextTitle') }}</span>
-            <span class="tabular text-muted-foreground">
+        <div v-if="props.textMode" class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="block text-[12px] text-muted-foreground">{{ t('sideTextTitle') }}</span>
+            <span class="tabular text-[12px] text-muted-foreground">
               {{ t('sideTextBoxSelected', { selected: boxSelected, total: boxCount }) }}
             </span>
           </div>
+          <div class="space-y-2.5 rounded-lg border border-border/70 p-3">
+            <p v-if="boxCount === 0" class="text-[11px] leading-relaxed text-muted-foreground/80">
+              {{ t('sideTextEmpty') }}
+            </p>
 
-          <p v-if="boxCount === 0" class="text-[11px] leading-relaxed text-muted-foreground/80">
-            {{ t('sideTextEmpty') }}
-          </p>
-
-          <div>
-            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{
-              t('sideTextQueryLabel')
-            }}</span>
             <input
               v-model="textQuery"
               type="text"
@@ -259,61 +255,61 @@ function onFormatChange(value: string) {
               :disabled="textLocked"
               @keydown.enter="emit('matchText', textQuery)"
             />
-          </div>
 
-          <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                class="w-full text-[13px]"
+                :disabled="matchDisabled"
+                @click="emit('matchText', textQuery)"
+              >
+                <TextSearch class="size-3.5" />
+                <span class="truncate">{{ t('sideTextMatch') }}</span>
+              </Button>
+              <Button
+                variant="outline"
+                class="w-full text-[13px]"
+                :disabled="textLocked || boxSelected === 0"
+                @click="emit('applyTextBoxes')"
+              >
+                <Brush class="size-3.5" />
+                <span class="truncate">{{ t('sideTextApply') }}</span>
+              </Button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <Button
+                variant="ghost"
+                class="w-full text-[13px]"
+                :disabled="textLocked || boxCount === 0"
+                @click="emit('selectAllBoxes')"
+              >
+                {{ t('sideTextSelectAll') }}
+              </Button>
+              <Button
+                variant="ghost"
+                class="w-full text-[13px]"
+                :disabled="textLocked || boxSelected === 0"
+                @click="emit('clearBoxSelection')"
+              >
+                {{ t('sideTextClearSelect') }}
+              </Button>
+            </div>
+
             <Button
-              variant="outline"
+              variant="ghost"
               class="w-full text-[13px]"
-              :disabled="matchDisabled"
-              @click="emit('matchText', textQuery)"
+              :disabled="textLocked"
+              @click="emit('detectText')"
             >
               <TextSearch class="size-3.5" />
-              <span class="truncate">{{ t('sideTextMatch') }}</span>
+              <span class="truncate">{{ t('toolDetectText') }}</span>
             </Button>
-            <Button
-              variant="outline"
-              class="w-full text-[13px]"
-              :disabled="textLocked || boxSelected === 0"
-              @click="emit('applyTextBoxes')"
-            >
-              <Brush class="size-3.5" />
-              <span class="truncate">{{ t('sideTextApply') }}</span>
-            </Button>
-          </div>
 
-          <div class="grid grid-cols-2 gap-2">
-            <Button
-              variant="ghost"
-              class="w-full text-[13px]"
-              :disabled="textLocked || boxCount === 0"
-              @click="emit('selectAllBoxes')"
-            >
-              {{ t('sideTextSelectAll') }}
-            </Button>
-            <Button
-              variant="ghost"
-              class="w-full text-[13px]"
-              :disabled="textLocked || boxSelected === 0"
-              @click="emit('clearBoxSelection')"
-            >
-              {{ t('sideTextClearSelect') }}
-            </Button>
-          </div>
-
-          <Button
-            variant="ghost"
-            class="w-full text-[13px]"
-            :disabled="textLocked"
-            @click="emit('detectText')"
-          >
-            <TextSearch class="size-3.5" />
-            <span class="truncate">{{ t('toolDetectText') }}</span>
-          </Button>
-
-          <div v-if="props.textBusy" class="flex items-center gap-2 text-[12px] text-muted-foreground">
-            <LoaderCircle class="size-3.5 animate-spin" />
-            <span class="truncate">{{ props.textBusyLabel || t('sideTextDetecting') }}</span>
+            <div v-if="props.textBusy" class="flex items-center gap-2 text-[12px] text-muted-foreground">
+              <LoaderCircle class="size-3.5 animate-spin" />
+              <span class="truncate">{{ props.textBusyLabel || t('sideTextDetecting') }}</span>
+            </div>
           </div>
         </div>
 

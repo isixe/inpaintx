@@ -915,18 +915,6 @@ function onEditModeChange(value: EditMode) {
   setEditMode(value);
 }
 
-// Region mode uses the brush slot as its selection tool; text mode pans and
-// detects boxes right away.
-watch(editMode, (mode) => {
-  if (mode === 'region' && tool.value !== 'pan' && tool.value !== 'erase') {
-    tool.value = 'brush';
-  }
-  if (mode === 'text') {
-    tool.value = 'pan';
-    void runTextDetection();
-  }
-});
-
 /**
  * AI region detection for the Detect tool: MobileSAM click segmentation over
  * the currently displayed image. Encodes once per image, then decodes per
@@ -1128,6 +1116,24 @@ async function applySelectedTextMask() {
   await canvasStage.value?.applyTextMasks(selected);
   showToast(t('toastOcrApplyDone'), 'success');
 }
+
+// Region mode uses the brush slot as its selection tool; text mode pans and
+// starts loading PP-OCRv5 (detector + dictionary) as soon as it is entered,
+// then detects boxes when an image is present. `immediate` also covers the
+// case where settings switched to text mode before the editor mounted.
+watch(
+  editMode,
+  (mode) => {
+    if (mode === 'region' && tool.value !== 'pan' && tool.value !== 'erase') {
+      tool.value = 'brush';
+    }
+    if (mode !== 'text') return;
+    tool.value = 'pan';
+    void ensureOcrModelLoaded();
+    if (displayImage.value) void runTextDetection();
+  },
+  { immediate: true },
+);
 
 function clearMask() {
   canvasStage.value?.clearMask();

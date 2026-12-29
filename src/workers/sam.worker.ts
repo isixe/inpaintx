@@ -18,12 +18,18 @@
  *   resized to the source image size.
  * - `sam2`: longest-side pad / ImageNet stats; encoder returns high-res
  *   features + embedding; decoder outputs 3 low-res logits.
+ * - `repvit`: longest-side pad / SAM stats; encoder input is `x`; SamOnnxModel
+ *   decoder takes `orig_im_size` and outputs full-resolution masks.
+ * - `efficientvit`: stretch 512 / SAM stats; decoder takes only embedding +
+ *   1024-canvas-scaled points and outputs a 256×256 logit grid defined
+ *   linearly over the source image.
  */
 // Use the default build (jsep WASM runtime): unlike the `/webgpu` entry it
 // supports both WebGPU and WASM sessions for every SAM-family export.
 import * as ort from 'onnxruntime-web';
 
-type RegionModelKind = 'mobilesam' | 'edgesam' | 'slimsam' | 'efficientsam' | 'sam2';
+type RegionModelKind =
+  'mobilesam' | 'edgesam' | 'slimsam' | 'efficientsam' | 'sam2' | 'repvit' | 'efficientvit';
 
 interface InitMessage {
   type: 'init';
@@ -64,6 +70,8 @@ const SAM_STD = [58.395, 57.12, 57.375];
 const IMAGENET_MEAN = [0.485, 0.456, 0.406];
 const IMAGENET_STD = [0.229, 0.224, 0.225];
 const SAM_SIZE = 1024;
+/** EfficientViT-SAM L0 encoder input edge (decoder points still use SAM 1024 scale). */
+const EVIT_SIZE = 512;
 const MASK_SIZE = 256;
 const EMBED_SIZE = 64;
 const EMBED_CHANNELS = 256;
@@ -142,14 +150,15 @@ function preprocessStretch(
   w: number,
   h: number,
   mode: NormMode,
+  size: number = SAM_SIZE,
 ): { tensor: Float32Array; scaleX: number; scaleY: number } {
-  const tensor = new Float32Array(3 * SAM_SIZE * SAM_SIZE);
-  const scaleX = SAM_SIZE / w;
-  const scaleY = SAM_SIZE / h;
-  const xRatio = w > 1 ? (w - 1) / (SAM_SIZE - 1) : 0;
-  const yRatio = h > 1 ? (h - 1) / (SAM_SIZE - 1) : 0;
+  const tensor = new Float32Array(3 * size * size);
+  const scaleX = size / w;
+  const scaleY = size / h;
+  const xRatio = w > 1 ? (w - 1) / (size - 1) : 0;
+  const yRatio = h > 1 ? (h - 1) / (size - 1) : 0;
 
-  for (let ty = 0; ty < SAM_SIZE; ty += 1) {
+  for (let ty = 0; ty < size; ty += 1) {
     const sy = ty * yRatio;
     const y0 = Math.min(h - 1, Math.floor(sy));
     const y1 = Math.min(h - 1, y0 + 1);
@@ -157,7 +166,7 @@ function preprocessStretch(
     const row0 = y0 * w;
     const row1 = y1 * w;
 
-    for (let tx = 0; tx < SAM_SIZE; tx += 1) {
+    for (let tx = 0; tx < size; tx += 1) {
       const sx = tx * xRatio;
       const x0 = Math.min(w - 1, Math.floor(sx));
       const x1 = Math.min(w - 1, x0 + 1);
@@ -168,12 +177,12 @@ function preprocessStretch(
       const p10 = (row1 + x0) * 4;
       const p11 = (row1 + x1) * 4;
 
-      const offset = ty * SAM_SIZE + tx;
+      const offset = ty * size + tx;
       for (let c = 0; c < 3; c += 1) {
         const top = rgba[p00 + c] + (rgba[p01 + c] - rgba[p00 + c]) * wx;
         const bottom = rgba[p10 + c] + (rgba[p11 + c] - rgba[p10 + c]) * wx;
         const value = top + (bottom - top) * wy;
-        tensor[c * SAM_SIZE * SAM_SIZE + offset] = normalizeValue(value, c, mode);
+        tensor[c * size * size + offset] = normalizeValue(value, c, mode);
       }
     }
   }
@@ -281,6 +290,24 @@ async function handleEncode(message: EncodeMessage) {
     feeds = {
       batched_images: new ort.Tensor('float32', tensor, [1, 3, SAM_SIZE, SAM_SIZE]),
     };
+  } else if (modelKind === 'repvit') {
+    const prep = preprocessPadded(rgba, message.w, message.h, 'sam');
+    tensor = prep.tensor;
+    scale = prep.scale;
+    rw = prep.rw;
+    rh = prep.rh;
+    feeds = {
+      x: new ort.Tensor('float32', tensor, [1, 3, SAM_SIZE, SAM_SIZE]),
+    };
+  } else if (modelKind === 'efficientvit') {
+    const prep = preprocessStretch(rgba, message.w, message.h, 'sam', EVIT_SIZE);
+    tensor = prep.tensor;
+    // Decoder points keep the standard SAM 1024 canvas scale even though the
+    // encoder input is a stretched 512 tensor.
+    scale = SAM_SIZE / Math.max(message.w, message.h);
+    feeds = {
+      input_image: new ort.Tensor('float32', tensor, [1, 3, EVIT_SIZE, EVIT_SIZE]),
+    };
   } else {
     const prep = preprocessPadded(rgba, message.w, message.h, 'imagenet');
     tensor = prep.tensor;
@@ -324,6 +351,15 @@ async function handleEncode(message: EncodeMessage) {
       rh,
     };
   } else if (modelKind === 'efficientsam') {
+    next = {
+      primary: asFloat32(results.image_embeddings),
+      scaleX,
+      scaleY,
+      scale,
+      rw,
+      rh,
+    };
+  } else if (modelKind === 'repvit' || modelKind === 'efficientvit') {
     next = {
       primary: asFloat32(results.image_embeddings),
       scaleX,
@@ -378,6 +414,40 @@ function buildPaddedMask(logits: Float32Array, offset: number, current: CachedEm
   const mask = new Uint8Array(w * h);
   const xScale = rw / (w * PAD_FACTOR);
   const yScale = rh / (h * PAD_FACTOR);
+
+  for (let y = 0; y < h; y += 1) {
+    let fy = (y + 0.5) * yScale - 0.5;
+    fy = Math.max(0, Math.min(MASK_SIZE - 1, fy));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(MASK_SIZE - 1, y0 + 1);
+    const wy = fy - y0;
+    const row0 = y0 * MASK_SIZE;
+    const row1 = y1 * MASK_SIZE;
+
+    for (let x = 0; x < w; x += 1) {
+      let fx = (x + 0.5) * xScale - 0.5;
+      fx = Math.max(0, Math.min(MASK_SIZE - 1, fx));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(MASK_SIZE - 1, x0 + 1);
+      const wx = fx - x0;
+
+      const top = logits[offset + row0 + x0] * (1 - wx) + logits[offset + row0 + x1] * wx;
+      const bottom = logits[offset + row1 + x0] * (1 - wx) + logits[offset + row1 + x1] * wx;
+      if (top * (1 - wy) + bottom * wy > 0) mask[y * w + x] = 1;
+    }
+  }
+  return mask;
+}
+
+/**
+ * Map a 256×256 low-res mask logit (defined linearly over the whole source
+ * image, the EfficientViT-SAM convention) back to the original image size.
+ */
+function buildStretchedMask(logits: Float32Array, offset: number, current: CachedEmbedding): Uint8Array {
+  const { w, h } = current;
+  const mask = new Uint8Array(w * h);
+  const xScale = MASK_SIZE / w;
+  const yScale = MASK_SIZE / h;
 
   for (let y = 0; y < h; y += 1) {
     let fy = (y + 0.5) * yScale - 0.5;
@@ -497,6 +567,35 @@ async function handleDecode(message: DecodeMessage) {
     for (let i = 0; i < w * h; i += 1) {
       if (masks[offset + i] > 0) mask[i] = 1;
     }
+  } else if (cache.kind === 'repvit') {
+    const coords = scaledCoords(cache.scale);
+    const results = await decoderSession.run({
+      image_embeddings: new ort.Tensor('float32', cache.primary, embedShape),
+      point_coords: new ort.Tensor('float32', coords, [1, count, 2]),
+      point_labels: new ort.Tensor('float32', labels, [1, count]),
+      mask_input: new ort.Tensor('float32', zeroMaskInput, [1, 1, MASK_SIZE, MASK_SIZE]),
+      has_mask_input: new ort.Tensor('float32', new Float32Array([0]), [1]),
+      orig_im_size: new ort.Tensor('float32', new Float32Array([h, w]), [2]),
+    });
+    const masks = asFloat32(results.masks);
+    const ious = asFloat32(results.iou_predictions);
+    const best = pickBest(ious);
+    const offset = best * w * h;
+    mask = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i += 1) {
+      if (masks[offset + i] > 0) mask[i] = 1;
+    }
+  } else if (cache.kind === 'efficientvit') {
+    const coords = scaledCoords(cache.scale);
+    const results = await decoderSession.run({
+      image_embeddings: new ort.Tensor('float32', cache.primary, embedShape),
+      point_coords: new ort.Tensor('float32', coords, [1, count, 2]),
+      point_labels: new ort.Tensor('float32', labels, [1, count]),
+    });
+    const masks = asFloat32(results.masks);
+    const ious = asFloat32(results.iou_predictions);
+    const best = pickBest(ious);
+    mask = buildStretchedMask(masks, best * MASK_SIZE * MASK_SIZE, cache);
   } else {
     const coords = scaledCoords(cache.scale);
     const results = await decoderSession.run({

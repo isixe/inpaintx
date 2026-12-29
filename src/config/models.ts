@@ -301,6 +301,76 @@ export const MODEL_CONFIG = {
             },
           ],
         },
+        {
+          id: 'repvit-sam',
+          label: 'RepViT-SAM',
+          kind: 'repvit',
+          descKey: 'modelDescRepvitSam',
+          models: [
+            {
+              id: 'repvit-sam-encoder',
+              label: 'RepViT-SAM · Encoder',
+              name: 'repvit_sam_image_encoder.onnx',
+              inputSize: 1024,
+              expectedBytes: 92_812_500,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamEncoder',
+              sources: 'https://huggingface.co/sbchoi/repvit-sam/resolve/main/repvit_sam_image_encoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/repvit-sam/resolve/master/repvit_sam_image_encoder.onnx',
+              ],
+            },
+            {
+              id: 'repvit-sam-decoder',
+              label: 'RepViT-SAM · Decoder',
+              name: 'repvit_sam_image_decoder.onnx',
+              inputSize: 1024,
+              expectedBytes: 16_518_537,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamDecoder',
+              sources: 'https://huggingface.co/sbchoi/repvit-sam/resolve/main/repvit_sam_image_decoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/repvit-sam/resolve/master/repvit_sam_image_decoder.onnx',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'efficientvit-sam-l0',
+          label: 'EfficientViT-SAM L0',
+          kind: 'efficientvit',
+          descKey: 'modelDescEfficientVitSam',
+          models: [
+            {
+              id: 'efficientvit-sam-l0-encoder',
+              label: 'EfficientViT-SAM L0 · Encoder',
+              name: 'efficientvit_l0_encoder.onnx',
+              inputSize: 512,
+              expectedBytes: 123_112_917,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamEncoder',
+              sources:
+                'https://huggingface.co/mit-han-lab/efficientvit-sam/resolve/main/onnx/l0_encoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/efficientvit-sam/resolve/master/onnx/l0_encoder.onnx',
+              ],
+            },
+            {
+              id: 'efficientvit-sam-l0-decoder',
+              label: 'EfficientViT-SAM L0 · Decoder',
+              name: 'efficientvit_l0_decoder.onnx',
+              inputSize: 512,
+              expectedBytes: 16_470_362,
+              input: 'image-mask-f32',
+              descKey: 'modelDescSamDecoder',
+              sources:
+                'https://huggingface.co/mit-han-lab/efficientvit-sam/resolve/main/onnx/l0_decoder.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/Rokaa111/efficientvit-sam/resolve/master/onnx/l0_decoder.onnx',
+              ],
+            },
+          ],
+        },
       ],
     },
   ],

@@ -30,10 +30,13 @@ export type ModelDescKey =
   | 'modelDescSlimSam'
   | 'modelDescEfficientSamTi'
   | 'modelDescEfficientSamS'
-  | 'modelDescSam2Tiny';
+  | 'modelDescSam2Tiny'
+  | 'modelDescRepvitSam'
+  | 'modelDescEfficientVitSam';
 
 /** Tensor protocol implemented by the region detection worker. */
-export type RegionModelKind = 'mobilesam' | 'edgesam' | 'slimsam' | 'efficientsam' | 'sam2';
+export type RegionModelKind =
+  'mobilesam' | 'edgesam' | 'slimsam' | 'efficientsam' | 'sam2' | 'repvit' | 'efficientvit';
 
 export interface ModelDescriptor {
   id: string;

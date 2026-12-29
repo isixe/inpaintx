@@ -86,36 +86,7 @@ export const MODEL_GROUPS: ModelGroupDescriptor[] = [
  * protocol keyed by the group `kind` (see `src/workers/sam.worker.ts`).
  */
 export const SAM_MODEL_GROUPS: ModelGroupDescriptor[] = [
-  {
-    id: 'mobilesam',
-    label: 'MobileSAM',
-    kind: 'mobilesam',
-    descKey: 'modelDescSamRegion',
-    models: [
-      {
-        id: 'sam-encoder',
-        label: 'MobileSAM · Encoder',
-        name: 'mobile_sam_encoder.onnx',
-        inputSize: 1024,
-        expectedBytes: 28_016_162,
-        input: 'image-mask-f32',
-        descKey: 'modelDescSamEncoder',
-        sources: `${HF_SAM_BASE}/mobile_sam_encoder.onnx`,
-        mirrors: [`${MS_SAM_BASE}/mobile_sam_encoder.onnx`],
-      },
-      {
-        id: 'sam-decoder',
-        label: 'MobileSAM · Decoder',
-        name: 'mobile_sam_decoder.onnx',
-        inputSize: 1024,
-        expectedBytes: 16_500_644,
-        input: 'image-mask-f32',
-        descKey: 'modelDescSamDecoder',
-        sources: `${HF_SAM_BASE}/mobile_sam_decoder.onnx`,
-        mirrors: [`${MS_SAM_BASE}/mobile_sam_decoder.onnx`],
-      },
-    ],
-  },
+  // Ordered by total download size ascending; the first entry is the default.
   {
     id: 'edgesam',
     label: 'EdgeSAM 3×',
@@ -203,6 +174,36 @@ export const SAM_MODEL_GROUPS: ModelGroupDescriptor[] = [
         descKey: 'modelDescSamDecoder',
         sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_ti_decoder.onnx`,
         mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_ti_decoder.onnx`],
+      },
+    ],
+  },
+  {
+    id: 'mobilesam',
+    label: 'MobileSAM',
+    kind: 'mobilesam',
+    descKey: 'modelDescSamRegion',
+    models: [
+      {
+        id: 'sam-encoder',
+        label: 'MobileSAM · Encoder',
+        name: 'mobile_sam_encoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 28_016_162,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamEncoder',
+        sources: `${HF_SAM_BASE}/mobile_sam_encoder.onnx`,
+        mirrors: [`${MS_SAM_BASE}/mobile_sam_encoder.onnx`],
+      },
+      {
+        id: 'sam-decoder',
+        label: 'MobileSAM · Decoder',
+        name: 'mobile_sam_decoder.onnx',
+        inputSize: 1024,
+        expectedBytes: 16_500_644,
+        input: 'image-mask-f32',
+        descKey: 'modelDescSamDecoder',
+        sources: `${HF_SAM_BASE}/mobile_sam_decoder.onnx`,
+        mirrors: [`${MS_SAM_BASE}/mobile_sam_decoder.onnx`],
       },
     ],
   },

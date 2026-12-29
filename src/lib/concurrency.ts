@@ -1,7 +1,7 @@
 import { ref } from 'vue';
 import { t } from './i18n';
 
-const STORAGE_KEY = 'paintx.batchConcurrency';
+const STORAGE_KEY = 'inpaintx.batchConcurrency';
 export const DEFAULT_BATCH_CONCURRENCY = 3;
 
 /** Logical CPU cores reported by the browser, with a conservative fallback. */

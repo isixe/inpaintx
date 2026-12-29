@@ -48,7 +48,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.os }}
-          path: release/PaintX-*
+          path: release/InpaintX-*
           if-no-files-found: error
 
   release:
@@ -74,7 +74,7 @@ jobs:
           name: ${{ github.ref_name }}
           body_path: release-notes.md
           fail_on_unmatched_files: true
-          files: release-artifacts/PaintX-*
+          files: release-artifacts/InpaintX-*
 
       - name: Ensure release notes are up to date
         env:

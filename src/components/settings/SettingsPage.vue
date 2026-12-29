@@ -1175,7 +1175,7 @@ onBeforeUnmount(() => {
 
             <div v-else class="space-y-4">
               <a
-                href="https://github.com/isixe/paintx"
+                href="https://github.com/isixe/inpaintx"
                 target="_blank"
                 rel="noopener noreferrer"
                 class="flex items-center gap-4 rounded-2xl border border-border/80 bg-card/40 p-4 transition hover:border-primary/40 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:p-5"
@@ -1190,7 +1190,7 @@ onBeforeUnmount(() => {
                     {{ t('githubRepo') }}
                   </span>
                   <span class="mt-0.5 block truncate text-[12px] text-muted-foreground">
-                    github.com/isixe/paintx
+                    github.com/isixe/inpaintx
                   </span>
                 </span>
                 <ExternalLink class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -4,7 +4,7 @@ import { messages, type Locale, type MessageKey } from '@/locales/messages';
 
 export type { Locale, MessageKey } from '@/locales/messages';
 
-export const LOCALE_STORAGE_KEY = 'paintx.locale';
+export const LOCALE_STORAGE_KEY = 'inpaintx.locale';
 
 function readStoredLocale(): Locale | null {
   try {

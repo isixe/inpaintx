@@ -126,7 +126,7 @@ async function loadRelease() {
   errorMessage.value = null;
 
   try {
-    const response = await fetch('https://api.github.com/repos/isixe/paintx/releases/latest', {
+    const response = await fetch('https://api.github.com/repos/isixe/inpaintx/releases/latest', {
       headers: { Accept: 'application/vnd.github+json' },
       signal: controller.signal,
     });

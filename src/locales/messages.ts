@@ -2,11 +2,11 @@ export type Locale = 'zh' | 'en';
 
 const zh = {
   appSubtitle: '去除水印 · 修复图片',
-  metaTitle: 'PaintX · 浏览器本地水印擦除与蒙版修复',
+  metaTitle: 'InpaintX · 浏览器本地水印擦除与蒙版修复',
   metaDescription:
     '在浏览器中本地擦除水印与杂物：涂抹蒙版，AI 修复模型通过 onnxruntime-web 在本机 WASM 中补全画面，图片不会上传。',
-  metaSettingsTitle: '设置 · PaintX',
-  metaSettingsDescription: '管理 PaintX 浏览器本地水印擦除工具的模型来源、本地缓存与界面主题。',
+  metaSettingsTitle: '设置 · InpaintX',
+  metaSettingsDescription: '管理 InpaintX 浏览器本地水印擦除工具的模型来源、本地缓存与界面主题。',
   settingsTitle: '设置',
   languageSwitch: '切换语言',
   close: '关闭',
@@ -201,7 +201,7 @@ const zh = {
   sectionAppearanceIntro: '选择界面主题。浅色为默认外观，黑夜主题保留原有的深色视觉样式。',
   sectionAbout: '关于',
   sectionAboutDescription: '隐私与推理说明',
-  sectionAboutIntro: 'PaintX 是一个完全在浏览器本地运行的图片水印擦除与蒙版修复工具。',
+  sectionAboutIntro: 'InpaintX 是一个完全在浏览器本地运行的图片水印擦除与蒙版修复工具。',
   warnReadCacheInfo: '无法读取模型缓存信息',
   toastDefaultModelSet: '已将 {label} 设为默认模型',
   toastAlreadyCached: '{label} 已缓存，无需重复下载',
@@ -215,7 +215,7 @@ const zh = {
   toastModelsDeleted: '已删除 {count} 个本地模型',
   toastBatchClearCacheFailed: '有 {count} 个模型缓存清除失败',
   toastBrowserCacheCleared: '已清除浏览器中的模型缓存',
-  ariaBackEditor: '返回 PaintX 编辑器',
+  ariaBackEditor: '返回 InpaintX 编辑器',
   backToEditor: '返回编辑器',
   back: '返回',
   settingsSidebarDescription: '管理模型、缓存与界面偏好',
@@ -255,7 +255,7 @@ const zh = {
   darkModeDescription: '保留原有深色视觉样式。深灰背景与更亮的翠绿色强调色，适合夜间使用。',
   themePreference: '主题偏好',
   themePreferenceDescription:
-    '当前选择会保存到当前浏览器的本地存储（paintx.theme），并在编辑器与设置页之间同步。也可以使用页面右上角的图标快速切换。',
+    '当前选择会保存到当前浏览器的本地存储（inpaintx.theme），并在编辑器与设置页之间同步。也可以使用页面右上角的图标快速切换。',
   currentTheme: '当前主题',
   aboutAuthor: '作者',
   aboutCurrentVersion: '当前版本',
@@ -325,12 +325,12 @@ export type MessageKey = keyof typeof zh;
 
 const en: Record<MessageKey, string> = {
   appSubtitle: 'Remove Watermarks · Restore Images',
-  metaTitle: 'PaintX · Local Watermark Removal & Mask Inpainting',
+  metaTitle: 'InpaintX · Local Watermark Removal & Mask Inpainting',
   metaDescription:
     'Remove watermarks and unwanted objects locally in your browser. Paint a mask and let an AI inpainting model restore the image with onnxruntime-web WASM. Images are never uploaded.',
-  metaSettingsTitle: 'Settings · PaintX',
+  metaSettingsTitle: 'Settings · InpaintX',
   metaSettingsDescription:
-    'Manage model sources, local cache, and interface theme for PaintX local watermark removal.',
+    'Manage model sources, local cache, and interface theme for InpaintX local watermark removal.',
   settingsTitle: 'Settings',
   languageSwitch: 'Switch language',
   close: 'Close',
@@ -527,7 +527,7 @@ const en: Record<MessageKey, string> = {
     'Choose the interface theme. Light is the default; dark keeps the original dark styling.',
   sectionAbout: 'About',
   sectionAboutDescription: 'Privacy & inference notes',
-  sectionAboutIntro: 'PaintX is a browser-local tool for watermark removal and mask inpainting.',
+  sectionAboutIntro: 'InpaintX is a browser-local tool for watermark removal and mask inpainting.',
   warnReadCacheInfo: 'Could not read model cache info',
   toastDefaultModelSet: 'Set {label} as the default model',
   toastAlreadyCached: '{label} is already cached, no need to download again',
@@ -541,7 +541,7 @@ const en: Record<MessageKey, string> = {
   toastModelsDeleted: 'Deleted {count} local models',
   toastBatchClearCacheFailed: 'Failed to clear cache for {count} models',
   toastBrowserCacheCleared: 'Cleared the model cache in this browser',
-  ariaBackEditor: 'Back to PaintX editor',
+  ariaBackEditor: 'Back to InpaintX editor',
   backToEditor: 'Back to editor',
   back: 'Back',
   settingsSidebarDescription: 'Manage models, cache, and interface preferences',
@@ -583,7 +583,7 @@ const en: Record<MessageKey, string> = {
     'Keeps the original dark styling. Deep gray background with a brighter emerald accent, suited to night use.',
   themePreference: 'Theme preference',
   themePreferenceDescription:
-    "Your choice is saved to this browser's local storage (paintx.theme) and synced between the editor and settings. You can also toggle it with the icon at the top right.",
+    "Your choice is saved to this browser's local storage (inpaintx.theme) and synced between the editor and settings. You can also toggle it with the icon at the top right.",
   currentTheme: 'Current theme',
   aboutAuthor: 'Author',
   aboutCurrentVersion: 'Current version',

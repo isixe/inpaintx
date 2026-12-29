@@ -8,7 +8,7 @@ interface Props {
 }
 
 const {
-  title = 'PaintX · 浏览器本地水印擦除与蒙版修复',
+  title = 'InpaintX · 浏览器本地水印擦除与蒙版修复',
   description = '在浏览器中本地擦除水印与杂物：涂抹蒙版，LaMa 模型通过 onnxruntime-web 在本机 WASM 中补全画面，图片不会上传。',
 } = Astro.props;
 ---
@@ -28,7 +28,7 @@ const {
     <script is:inline>
       (() => {
         try {
-          if (localStorage.getItem('paintx.theme') === 'dark') {
+          if (localStorage.getItem('inpaintx.theme') === 'dark') {
             document.documentElement.classList.add('dark');
             document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0f1217');
           }
@@ -36,7 +36,7 @@ const {
           console.warn('Could not read theme setting', error);
         }
         try {
-          const storedLocale = localStorage.getItem('paintx.locale');
+          const storedLocale = localStorage.getItem('inpaintx.locale');
           const browserLocale = (navigator.languages?.[0] || navigator.language || 'zh').toLowerCase();
           const locale =
             storedLocale === 'zh' || storedLocale === 'en'
@@ -55,15 +55,15 @@ const {
       (() => {
         try {
           if (navigator.userAgent.includes('Electron')) return;
-          if (document.querySelector('script[data-paintx-analytics]')) return;
+          if (document.querySelector('script[data-inpaintx-analytics]')) return;
           const script = document.createElement('script');
           script.src = 'https://analytics.itea.dev/tracker.min.js';
           script.defer = true;
           // COEP require-corp blocks no-cors scripts; the analytics host sends
           // Access-Control-Allow-Origin: *, so load it in CORS mode instead.
           script.crossOrigin = 'anonymous';
-          script.dataset.websiteId = 'paintx';
-          script.dataset.paintxAnalytics = '';
+          script.dataset.websiteId = 'inpaintx';
+          script.dataset.inpaintxAnalytics = '';
           document.head.appendChild(script);
         } catch (error) {
           console.warn('Could not load analytics', error);

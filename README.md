@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="public/favicon.ico" width="180" alt="PaintX" />
+<img src="public/favicon.ico" width="180" alt="InpaintX" />
 
-# PaintX
+# InpaintX
 
 **Browser-local image watermark removal & mask inpainting**
 
@@ -12,7 +12,7 @@
 
 ## Introduction
 
-PaintX is a browser-based watermark removal and image inpainting tool powered by `onnxruntime-web` and multiple ONNX inpainting models (MI-GAN, LaMa). All inference runs locally in your browser: there is no backend, and your images are never uploaded.
+InpaintX is a browser-based watermark removal and image inpainting tool powered by `onnxruntime-web` and multiple ONNX inpainting models (MI-GAN, LaMa). All inference runs locally in your browser: there is no backend, and your images are never uploaded.
 
 ## Features
 
@@ -54,8 +54,8 @@ Models are organized into families (MI-GAN, LaMa). Each declares a primary Huggi
 ## Getting started
 
 ```bash
-git clone https://github.com/isixe/paintx.git
-cd paintx
+git clone https://github.com/isixe/inpaintx.git
+cd inpaintx
 npm install
 npm run ort:copy   # copies the ONNX Runtime assets into public/ort
 npm run dev
@@ -80,7 +80,7 @@ Then open <http://localhost:4321>.
 ## Project structure
 
 ```
-paintx/
+inpaintx/
 ├── src/
 │   ├── components/        # Vue islands: editor / settings / download / update / ui
 │   ├── config/            # Model registry data (families, sources, sizes)

@@ -29,7 +29,7 @@ withDefaults(defineProps<Props>(), { linkBrand: true, transparent: false });
       <img src="/favicon.ico" alt="" class="size-10 shrink-0 sm:size-12" />
       <div class="min-w-0 leading-tight">
         <div class="flex items-center gap-1.5">
-          <span class="truncate text-[15px] font-semibold tracking-tight">PaintX</span>
+          <span class="truncate text-[15px] font-semibold tracking-tight">InpaintX</span>
         </div>
         <p class="hidden truncate text-[12px] text-muted-foreground sm:block">
           {{ t('appSubtitle') }}
@@ -56,7 +56,7 @@ withDefaults(defineProps<Props>(), { linkBrand: true, transparent: false });
       <slot name="actions" />
 
       <a
-        href="https://github.com/isixe/paintx"
+        href="https://github.com/isixe/inpaintx"
         target="_blank"
         rel="noopener noreferrer"
         class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"

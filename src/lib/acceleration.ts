@@ -6,7 +6,7 @@ import { t } from './i18n';
  * settings page. Persisted in localStorage; defaults to enabled so inference
  * prefers WebGPU and falls back to multithreaded CPU when it is unavailable.
  */
-const STORAGE_KEY = 'paintx.gpu';
+const STORAGE_KEY = 'inpaintx.gpu';
 
 function readPreference(): boolean {
   try {

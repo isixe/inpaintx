@@ -24,7 +24,7 @@ type ProgressFn = (loaded: number, total: number, cached?: boolean) => void;
  * `model-meta` holds lightweight metadata so listing cached models never has
  * to deserialize the model payloads.
  */
-const MODEL_DB_NAME = 'paintx-model-cache';
+const MODEL_DB_NAME = 'inpaintx-model-cache';
 const MODEL_STORE = 'models';
 const MODEL_META_STORE = 'model-meta';
 const MIN_MODEL_BYTES = 1_000_000;

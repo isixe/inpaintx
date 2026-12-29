@@ -1,5 +1,5 @@
-appId: com.paintx.app
-productName: PaintX
+appId: com.inpaintx.app
+productName: InpaintX
 directories:
   output: release
 files:
@@ -16,9 +16,9 @@ win:
       arch:
         - x64
 portable:
-  artifactName: PaintX-${version}-portable.exe
+  artifactName: InpaintX-${version}-portable.exe
 nsis:
-  artifactName: PaintX-${version}-setup.exe
+  artifactName: InpaintX-${version}-setup.exe
   oneClick: false
   allowToChangeInstallationDirectory: true
 linux:
@@ -33,7 +33,7 @@ linux:
   maintainer: isixe <isixe@outlook.com>
   category: Graphics
 deb:
-  artifactName: PaintX-${version}-${arch}.deb
+  artifactName: InpaintX-${version}-${arch}.deb
 mac:
   icon: public/favicon.png
   target:

@@ -146,12 +146,12 @@ export function getRegionModelById(id: string | null | undefined): RegionModelDe
 }
 
 export const DEFAULT_REGION_MODEL_ID = REGION_MODELS[0].id;
-export const REGION_MODEL_ID_STORAGE_KEY = 'paintx.region-model';
+export const REGION_MODEL_ID_STORAGE_KEY = 'inpaintx.region-model';
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;
-export const MODEL_ID_STORAGE_KEY = 'paintx.model';
-export const DEFAULT_MODEL_ID_STORAGE_KEY = 'paintx.default-model';
+export const MODEL_ID_STORAGE_KEY = 'inpaintx.model';
+export const DEFAULT_MODEL_ID_STORAGE_KEY = 'inpaintx.default-model';
 
 export function getModelById(id: string | null | undefined): ModelDescriptor {
   return MODELS.find((model) => model.id === id) ?? MODELS[0];

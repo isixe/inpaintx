@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import { t } from './i18n';
 import { appVersion } from './version';
 
-const STORAGE_KEY = 'paintx.checkUpdates';
+const STORAGE_KEY = 'inpaintx.checkUpdates';
 
 export interface UpdateInfo {
   currentVersion: string;
@@ -81,7 +81,7 @@ export function isNewerVersion(latest: string, current: string): boolean {
 export async function checkForUpdate(): Promise<UpdateInfo | null> {
   if (!isDesktopApp()) return null;
 
-  const response = await fetch('https://api.github.com/repos/isixe/paintx/releases/latest', {
+  const response = await fetch('https://api.github.com/repos/isixe/inpaintx/releases/latest', {
     headers: { Accept: 'application/vnd.github+json' },
     cache: 'no-store',
   });

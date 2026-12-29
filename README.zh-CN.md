@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="public/favicon.ico" width="180" alt="PaintX" />
+<img src="public/favicon.ico" width="180" alt="InpaintX" />
 
-# PaintX
+# InpaintX
 
 **浏览器本地的图片水印擦除与蒙版修复工具**
 
@@ -12,7 +12,7 @@
 
 ## 介绍
 
-PaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、LaMa）的浏览器端水印擦除 / 图像修复工具。所有推理都在本地浏览器内完成：没有后端，图片也不会被上传。
+InpaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、LaMa）的浏览器端水印擦除 / 图像修复工具。所有推理都在本地浏览器内完成：没有后端，图片也不会被上传。
 
 ## 功能特性
 
@@ -54,8 +54,8 @@ PaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、
 ## 快速开始
 
 ```bash
-git clone https://github.com/isixe/paintx.git
-cd paintx
+git clone https://github.com/isixe/inpaintx.git
+cd inpaintx
 npm install
 npm run ort:copy   # 将 ONNX Runtime 资源复制到 public/ort
 npm run dev
@@ -80,7 +80,7 @@ npm run dev
 ## 项目结构
 
 ```
-paintx/
+inpaintx/
 ├── src/
 │   ├── components/        # Vue 岛屿：编辑器 / 设置 / 下载 / 更新提示 / UI
 │   ├── config/            # 模型注册表数据（系列、下载源、体积）

@@ -3,7 +3,7 @@ import { t } from './i18n';
 
 export type Theme = 'light' | 'dark';
 
-const STORAGE_KEY = 'paintx.theme';
+const STORAGE_KEY = 'inpaintx.theme';
 const LIGHT_THEME_COLOR = '#f8fafc';
 const DARK_THEME_COLOR = '#0f1217';
 

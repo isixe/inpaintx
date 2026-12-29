@@ -1,5 +1,21 @@
 # 更新日志
 
+## v0.1.9
+
+### 中文
+
+- 扩展区域检测模型库：新增 EdgeSAM（默认）、SlimSAM、EfficientSAM、SAM2 Tiny 等 SAM 系列模型，按体积排序并分组展示
+- 区域识别工具改为准星图标，点击画面即可识别区域；画布移动改由平移工具控制，区域模式下支持用橡皮擦擦除蒙版
+- 选择模型后自动预取并显示下载进度；MobileSAM 新增 ModelScope 镜像，修复 SAM2 编码器元数据
+- 优化移动端模式切换按钮：移至工具栏下方，选中项以描边高亮，移除白色背景
+
+### English
+
+- Expanded the region detection model library with SAM-family models: EdgeSAM (new default), SlimSAM, EfficientSAM, and SAM2 Tiny, grouped and sorted by size
+- The region detection tool now uses a crosshair icon and a single click selects a region; panning requires the pan tool, and the eraser can remove masks in region mode
+- Selected models are prefetched with download progress shown; added a ModelScope mirror for MobileSAM and fixed SAM2 encoder metadata
+- Refined the mobile mode toggle: moved below the tool rail, with the selected item highlighted by an outline and no white background
+
 ## v0.1.8
 
 ### 中文

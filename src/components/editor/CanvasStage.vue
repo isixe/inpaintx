@@ -592,13 +592,13 @@ function fillRectMask(start: { x: number; y: number }, end: { x: number; y: numb
 }
 
 /**
- * Paints a binary mask as horizontal round brush strokes. Used by region
- * detection and text selection so generated masks share the same stroke
- * geometry and softened edge as manual brush strokes.
+ * Re-paints a recognized region as horizontal round brush strokes using the
+ * current brush size. This gives region masks the same stroke geometry and
+ * softened edge as manual brush strokes instead of a hard pixel outline.
  */
-function paintMaskWithBrush(mask: Uint8Array, width: number, height: number, diameter: number) {
+function paintRegionWithBrush(mask: Uint8Array, width: number, height: number) {
   if (!maskCtx || !tintCtx) return;
-  diameter = Math.max(1, diameter);
+  const diameter = Math.max(1, props.brushSize);
   const radius = diameter / 2;
 
   const strokeRuns = (ctx: CanvasRenderingContext2D, color: string) => {
@@ -643,33 +643,22 @@ function paintMaskWithBrush(mask: Uint8Array, width: number, height: number, dia
 }
 
 /**
- * Re-paints a recognized region as horizontal round brush strokes using the
- * current brush size.
- */
-function paintRegionWithBrush(mask: Uint8Array, width: number, height: number) {
-  paintMaskWithBrush(mask, width, height, props.brushSize);
-}
-
-/**
- * Paints the full rectangles of selected OCR text boxes as round brush strokes
- * with the current brush size, unioning them into the existing mask.
+ * Fills the full rectangles of selected OCR text boxes directly into the
+ * existing mask, unioning them with any previous strokes.
  */
 async function applyTextMasks(boxes: TextBox[]) {
   const img = props.image;
   if (!img || !maskCtx || !tintCtx || !boxes.length) return;
-  const combined = new Uint8Array(img.width * img.height);
+  const ctx = maskCtx;
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#ffffff';
   for (const box of boxes) {
     if (box.w <= 0 || box.h <= 0) continue;
-    const x0 = Math.max(0, box.x);
-    const y0 = Math.max(0, box.y);
-    const x1 = Math.min(img.width, box.x + box.w);
-    const y1 = Math.min(img.height, box.y + box.h);
-    if (x1 <= x0 || y1 <= y0) continue;
-    for (let y = y0; y < y1; y += 1) {
-      combined.fill(1, y * img.width + x0, y * img.width + x1);
-    }
+    ctx.fillRect(box.x, box.y, box.w, box.h);
   }
-  paintMaskWithBrush(combined, img.width, img.height, props.brushSize);
+  ctx.restore();
+  rebuildTint();
   await commitStroke();
 }
 

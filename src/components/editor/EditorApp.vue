@@ -1112,8 +1112,8 @@ function onMoveBox(payload: { id: number; dx: number; dy: number }) {
 }
 
 /**
- * Paints every selected text box rectangle with a brush pass into the existing
- * mask canvas (unioned, not replacing previous strokes).
+ * Fills every selected text box rectangle into the existing mask canvas
+ * (unioned, not replacing previous strokes).
  */
 async function applySelectedTextMask() {
   const item = activeItem.value;

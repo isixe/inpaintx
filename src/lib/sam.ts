@@ -18,11 +18,10 @@ export interface SamPoint {
 }
 
 export interface SamStatus {
-  state: 'downloading' | 'ready' | 'error';
-  file?: 'encoder' | 'decoder';
+  state: 'downloading' | 'initializing' | 'ready';
   loaded?: number;
   total?: number;
-  /** True when the reported bytes came from the IndexedDB cache, not the network. */
+  /** True when all reported bytes came from the IndexedDB cache, not the network. */
   cached?: boolean;
 }
 
@@ -52,6 +51,12 @@ export class SamDetector {
 
   private initWaiter: { resolve: () => void; reject: (error: Error) => void } | null = null;
 
+  private statusListeners = new Set<(status: SamStatus) => void>();
+
+  private lastStatus: SamStatus | null = null;
+
+  private abortController: AbortController | null = null;
+
   private nextId = 1;
 
   private ready = false;
@@ -68,15 +73,30 @@ export class SamDetector {
 
   /**
    * Load both model files (in parallel, cached in IndexedDB) and initialize
-   * the worker sessions. Idempotent; concurrent callers share one run. A
-   * failed run clears the state so a later call can retry.
+   * the worker sessions. Idempotent; concurrent callers share one run and can
+   * each observe aggregate download/initialization progress. A failed run
+   * clears the state so a later call can retry.
    */
   async ensureModels(onStatus?: (status: SamStatus) => void): Promise<void> {
-    if (this.ready) return;
-    this.initPromise ??= this.doInit(onStatus).finally(() => {
-      this.initPromise = null;
-    });
-    await this.initPromise;
+    if (this.ready) {
+      onStatus?.({ state: 'ready' });
+      return;
+    }
+    if (onStatus) {
+      this.statusListeners.add(onStatus);
+      if (this.lastStatus) onStatus(this.lastStatus);
+    }
+    if (!this.initPromise) {
+      const promise: Promise<void> = this.doInit().finally(() => {
+        if (this.initPromise === promise) this.initPromise = null;
+      });
+      this.initPromise = promise;
+    }
+    try {
+      await this.initPromise;
+    } finally {
+      if (onStatus) this.statusListeners.delete(onStatus);
+    }
   }
 
   /** Encode the image once; later decode calls reuse the cached embedding. */
@@ -123,17 +143,34 @@ export class SamDetector {
   }
 
   dispose(): void {
+    const error = new Error('sam detector disposed');
+    this.abortController?.abort();
+    this.abortController = null;
     this.worker?.terminate();
     this.worker = null;
     this.ready = false;
     this.initPromise = null;
+    this.initWaiter?.reject(error);
     this.initWaiter = null;
-    this.failAll(new Error('sam detector disposed'));
+    this.statusListeners.clear();
+    this.lastStatus = null;
+    this.failAll(error);
   }
 
   private requireWorker(): Worker {
     if (!this.worker) throw new Error('sam detector not initialized');
     return this.worker;
+  }
+
+  private emitStatus(status: SamStatus): void {
+    this.lastStatus = status;
+    for (const listener of [...this.statusListeners]) {
+      try {
+        listener(status);
+      } catch (error) {
+        console.error('[sam] status listener failed', error);
+      }
+    }
   }
 
   private handleMessage = (event: MessageEvent<WorkerMessage>) => {
@@ -177,45 +214,84 @@ export class SamDetector {
     this.failAll(error);
   };
 
-  private async doInit(onStatus?: (status: SamStatus) => void): Promise<void> {
-    const [encoderResult, decoderResult] = await Promise.all([
-      loadModelBuffer({
-        model: this.region.encoder,
-        onProgress: (loaded, total, cached) =>
-          onStatus?.({ state: 'downloading', file: 'encoder', loaded, total, cached }),
-      }),
-      loadModelBuffer({
-        model: this.region.decoder,
-        onProgress: (loaded, total, cached) =>
-          onStatus?.({ state: 'downloading', file: 'decoder', loaded, total, cached }),
-      }),
-    ]);
+  private async doInit(): Promise<void> {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    this.abortController = controller;
+    const signal = controller?.signal;
+    const encoderTotal = this.region.encoder.expectedBytes;
+    const decoderTotal = this.region.decoder.expectedBytes;
+    const total = encoderTotal + decoderTotal;
+    let encoderLoaded = 0;
+    let decoderLoaded = 0;
+    let encoderCached = false;
+    let decoderCached = false;
 
-    const worker = new Worker(new URL('../workers/sam.worker.ts', import.meta.url), {
-      type: 'module',
-    });
-    this.worker = worker;
-    worker.onmessage = this.handleMessage;
-    worker.onerror = this.handleWorkerError;
+    const reportProgress = (state: 'downloading' | 'initializing' = 'downloading') => {
+      const loaded = Math.min(encoderLoaded, encoderTotal) + Math.min(decoderLoaded, decoderTotal);
+      this.emitStatus({
+        state,
+        loaded: state === 'initializing' ? total : loaded,
+        total,
+        cached: encoderCached && decoderCached,
+      });
+    };
 
-    const run = new Promise<void>((resolve, reject) => {
-      this.initWaiter = { resolve, reject };
-    });
+    try {
+      const [encoderResult, decoderResult] = await Promise.all([
+        loadModelBuffer({
+          model: this.region.encoder,
+          signal,
+          onProgress: (loaded, _total, cached) => {
+            encoderLoaded = loaded;
+            encoderCached = Boolean(cached);
+            reportProgress();
+          },
+        }),
+        loadModelBuffer({
+          model: this.region.decoder,
+          signal,
+          onProgress: (loaded, _total, cached) => {
+            decoderLoaded = loaded;
+            decoderCached = Boolean(cached);
+            reportProgress();
+          },
+        }),
+      ]);
 
-    // Buffers are copied so a retry after a failure can reuse the cached
-    // copies held by loadModelBuffer's caller.
-    worker.postMessage({
-      type: 'init',
-      kind: this.region.kind,
-      encoder: encoderResult.buffer.slice(0),
-      decoder: decoderResult.buffer.slice(0),
-      wasmPaths: new URL(ORT_ASSET_BASE, location.origin).href,
-      gpu: gpuAcceleration.value,
-      threads: detectThreads(),
-    });
+      if (signal?.aborted) {
+        throw new Error('sam detector disposed');
+      }
 
-    await run;
-    onStatus?.({ state: 'ready' });
+      reportProgress('initializing');
+
+      const worker = new Worker(new URL('../workers/sam.worker.ts', import.meta.url), {
+        type: 'module',
+      });
+      this.worker = worker;
+      worker.onmessage = this.handleMessage;
+      worker.onerror = this.handleWorkerError;
+
+      const run = new Promise<void>((resolve, reject) => {
+        this.initWaiter = { resolve, reject };
+      });
+
+      // Buffers are copied so a retry after a failure can reuse the cached
+      // copies held by loadModelBuffer's caller.
+      worker.postMessage({
+        type: 'init',
+        kind: this.region.kind,
+        encoder: encoderResult.buffer.slice(0),
+        decoder: decoderResult.buffer.slice(0),
+        wasmPaths: new URL(ORT_ASSET_BASE, location.origin).href,
+        gpu: gpuAcceleration.value,
+        threads: detectThreads(),
+      });
+
+      await run;
+      this.emitStatus({ state: 'ready', loaded: total, total, cached: encoderCached && decoderCached });
+    } finally {
+      if (this.abortController === controller) this.abortController = null;
+    }
   }
 
   private failAll(error: Error): void {

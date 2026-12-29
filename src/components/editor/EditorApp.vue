@@ -140,14 +140,38 @@ let samDetector = new SamDetector(getRegionModelById(initialRegionModelId()));
 let samEncodedKey: string | null = null;
 let samEncodedBitmap: ImageBitmap | null = null;
 let samKeyCounter = 0;
-let samDownloadNotified = false;
+let regionLoadDetector: SamDetector | null = null;
+let regionLoadPromise: Promise<boolean> | null = null;
+let regionProgressUpdatedAt = 0;
+
+const regionProgress = reactive({
+  loading: false,
+  modelId: '',
+  loaded: 0,
+  total: 0,
+  cached: false,
+  label: t('progressPrepare'),
+});
+const modelCacheVersion = ref(0);
+
+function resetRegionProgress() {
+  regionProgress.loading = false;
+  regionProgress.modelId = '';
+  regionProgress.loaded = 0;
+  regionProgress.total = 0;
+  regionProgress.cached = false;
+  regionProgress.label = t('progressPrepare');
+  regionProgressUpdatedAt = 0;
+}
 
 function resetSamDetector() {
   samDetector.dispose();
   samDetector = new SamDetector(getRegionModelById(selectedRegionModelId.value));
   samEncodedKey = null;
   samEncodedBitmap = null;
-  samDownloadNotified = false;
+  regionLoadDetector = null;
+  regionLoadPromise = null;
+  resetRegionProgress();
 }
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
 const brushSize = ref(window.matchMedia('(max-width: 1023.98px)').matches ? 100 : 40);
@@ -211,6 +235,13 @@ type ModelLoader = (
   signal?: AbortSignal,
 ) => Promise<{ buffer: ArrayBuffer; source: string; cached: boolean }>;
 
+interface DownloadNotice {
+  key: string;
+  title: string;
+  detail: string;
+  progress: number;
+}
+
 const acceptAttr = ACCEPTED_IMAGE_TYPES.join(',');
 const bgUrl = `${import.meta.env.BASE_URL}images/page/bg.jpg`;
 const bgDecorationUrl = `${import.meta.env.BASE_URL}images/page/bg_decoration.png`;
@@ -226,6 +257,82 @@ function progressLabelFor(loaded: number, total: number): string {
     loaded: formatBytes(loaded),
     total: formatBytes(safeTotal),
   });
+}
+
+function regionProgressLabelFor(loaded: number, total: number): string {
+  if (loaded >= total) return t('progressInitializingModel');
+  return t('progressDownloading', {
+    loaded: formatBytes(loaded),
+    total: formatBytes(total),
+  });
+}
+
+/**
+ * Start loading the selected region model, or reuse the in-flight load. The
+ * dropdown calls this as soon as a model is selected; canvas clicks await the
+ * same promise so progress and errors are only reported once.
+ */
+function ensureRegionModelLoaded(): Promise<boolean> {
+  if (regionLoadDetector === samDetector && regionLoadPromise) {
+    return regionLoadPromise;
+  }
+
+  const detector = samDetector;
+  const model = getRegionModelById(selectedRegionModelId.value);
+  regionProgress.loading = true;
+  regionProgress.modelId = model.id;
+  regionProgress.loaded = 0;
+  regionProgress.total = model.expectedBytes;
+  regionProgress.cached = false;
+  regionProgress.label = t('progressPrepare');
+  regionProgressUpdatedAt = 0;
+  regionLoadDetector = detector;
+
+  let promise: Promise<boolean> | null = null;
+  promise = detector
+    .ensureModels((status) => {
+      if (detector !== samDetector) return;
+      if (status.state === 'ready') {
+        regionProgress.loading = false;
+        return;
+      }
+      const total = status.total || model.expectedBytes;
+      const loaded = Math.min(status.loaded ?? 0, total);
+      const initializing = status.state === 'initializing' || loaded >= total || Boolean(status.cached);
+      const now = performance.now();
+      if (!initializing && now - regionProgressUpdatedAt < 80) return;
+      regionProgressUpdatedAt = now;
+      regionProgress.loaded = loaded;
+      regionProgress.total = total;
+      regionProgress.cached = Boolean(status.cached);
+      regionProgress.label = initializing
+        ? t('progressInitializingModel')
+        : regionProgressLabelFor(loaded, total);
+    })
+    .then(() => {
+      if (detector !== samDetector) return false;
+      regionProgress.loading = false;
+      regionProgress.loaded = regionProgress.total;
+      modelCacheVersion.value += 1;
+      return true;
+    })
+    .catch((error) => {
+      if (detector !== samDetector) return false;
+      regionProgress.loading = false;
+      if (regionLoadPromise === promise) {
+        regionLoadPromise = null;
+        regionLoadDetector = null;
+      }
+      const aborted =
+        error instanceof Error && (error.name === 'AbortError' || error.message === 'sam detector disposed');
+      if (!aborted) {
+        showToast(t('toastSamDownloadFailed'), 'error');
+        console.error('[sam] model load failed', error);
+      }
+      return false;
+    });
+  regionLoadPromise = promise;
+  return promise;
 }
 
 function batchPoolSize(): number {
@@ -420,10 +527,14 @@ async function handleSelectModel(id: string) {
 }
 
 function handleSelectRegionModel(id: string) {
-  if (id === selectedRegionModelId.value) return;
+  if (id === selectedRegionModelId.value) {
+    if (!samDetector.isReady && !regionProgress.loading) void ensureRegionModelLoaded();
+    return;
+  }
   selectedRegionModelId.value = id;
   persistSelectedRegionModelId(id);
   resetSamDetector();
+  void ensureRegionModelLoaded();
 }
 
 /** Re-create the inference session so a manual GPU toggle takes effect. */
@@ -674,27 +785,8 @@ async function detectRegion(point: { x: number; y: number }): Promise<Uint8Array
   const bitmap = displayImage.value;
   if (!bitmap) return null;
 
-  try {
-    await samDetector.ensureModels((status) => {
-      if (status.state === 'downloading' && !status.cached && !samDownloadNotified) {
-        samDownloadNotified = true;
-        showToast(
-          t('toastSamDownloading', {
-            size: formatBytes(getRegionModelById(selectedRegionModelId.value).expectedBytes),
-          }),
-          'info',
-        );
-      }
-      if (status.state === 'ready') {
-        samDownloadNotified = false;
-      }
-    });
-  } catch (error) {
-    samDownloadNotified = false;
-    showToast(t('toastSamDownloadFailed'), 'error');
-    console.error('[sam] model load failed', error);
-    return null;
-  }
+  const loaded = await ensureRegionModelLoaded();
+  if (!loaded) return null;
 
   try {
     if (samEncodedKey === null || samEncodedBitmap !== bitmap) {
@@ -1185,6 +1277,39 @@ async function exportResult(): Promise<boolean> {
 
 const modelProgressRatio = computed(() =>
   Math.min(1, modelProgress.loaded / Math.max(1, modelProgress.total)),
+);
+
+const modelDownloadNotice = computed<DownloadNotice | null>(() => {
+  if (modelStatus.state !== 'loading') return null;
+  const downloading = modelProgress.loaded < modelProgress.total;
+  return {
+    key: 'model',
+    title: downloading
+      ? t('toastDownloadingModel', { label: selectedModel.value.label })
+      : t('toastLoadingModel', { label: selectedModel.value.label }),
+    detail: modelProgress.label,
+    progress: modelProgressRatio.value,
+  };
+});
+
+const regionDownloadNotice = computed<DownloadNotice | null>(() => {
+  if (!regionProgress.loading) return null;
+  const model = getRegionModelById(selectedRegionModelId.value);
+  const downloading = regionProgress.loaded < regionProgress.total && !regionProgress.cached;
+  return {
+    key: 'region',
+    title: downloading
+      ? t('toastDownloadingRegionModel', { label: model.label })
+      : t('toastLoadingRegionModel', { label: model.label }),
+    detail: regionProgress.label,
+    progress: Math.min(1, regionProgress.loaded / Math.max(1, regionProgress.total)),
+  };
+});
+
+const downloadNotices = computed(() =>
+  [modelDownloadNotice.value, regionDownloadNotice.value].filter(
+    (notice): notice is DownloadNotice => notice !== null,
+  ),
 );
 
 const modelBadge = computed(() => {
@@ -1688,6 +1813,7 @@ onBeforeUnmount(() => {
           :model-error="modelStatus.error"
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
+          :cache-version="modelCacheVersion"
           :gpu-enabled="gpuAcceleration"
           :busy="anyProcessing"
           :batch-count="items.length"
@@ -1725,6 +1851,7 @@ onBeforeUnmount(() => {
           :model-error="modelStatus.error"
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
+          :cache-version="modelCacheVersion"
           :gpu-enabled="gpuAcceleration"
           :busy="anyProcessing"
           :batch-count="items.length"
@@ -1790,7 +1917,50 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="pointer-events-none fixed inset-x-0 top-16 z-[90] flex justify-center px-4">
+    <div class="pointer-events-none fixed inset-x-0 top-16 z-[90] flex flex-col items-center gap-2 px-4">
+      <TransitionGroup
+        enter-active-class="transition duration-200 ease-out"
+        enter-from-class="translate-y-2 opacity-0"
+        enter-to-class="translate-y-0 opacity-100"
+        leave-active-class="transition duration-150 ease-in"
+        leave-from-class="opacity-100"
+        leave-to-class="translate-y-1 opacity-0"
+      >
+        <div
+          v-for="notice in downloadNotices"
+          :key="notice.key"
+          class="w-[min(90vw,22rem)] rounded-2xl border border-border bg-card/95 px-4 py-3 text-xs shadow-2xl backdrop-blur-xl"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <span class="flex min-w-0 items-center gap-2">
+              <Download class="size-3.5 shrink-0 text-primary" />
+              <span class="truncate font-medium">{{ notice.title }}</span>
+            </span>
+            <span class="tabular shrink-0 text-muted-foreground">
+              {{ Math.round(notice.progress * 100) }}%
+            </span>
+          </div>
+          <div
+            class="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            :aria-label="notice.title"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-valuenow="Math.round(notice.progress * 100)"
+          >
+            <div
+              class="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
+              :style="{ width: `${Math.max(4, notice.progress * 100)}%` }"
+            />
+          </div>
+          <p v-if="notice.detail" class="mt-1.5 truncate text-[11px] text-muted-foreground">
+            {{ notice.detail }}
+          </p>
+        </div>
+      </TransitionGroup>
+
       <Transition
         enter-active-class="transition duration-200 ease-out"
         enter-from-class="translate-y-2 opacity-0"

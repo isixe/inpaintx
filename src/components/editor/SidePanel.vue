@@ -32,6 +32,8 @@ const props = defineProps<{
   modelError: string | null;
   modelProgress: number;
   modelProgressLabel: string;
+  /** Bumped when a model download finishes so cached checkmarks refresh. */
+  cacheVersion?: number;
   gpuEnabled: boolean;
   busy: boolean;
   batchCount: number;
@@ -82,9 +84,11 @@ onMounted(() => {
 });
 
 watch(
-  () => props.modelState,
-  (state) => {
-    if (state === 'ready') void refreshCachedModels();
+  [() => props.modelState, () => props.cacheVersion],
+  ([state, version], [previousState, previousVersion]) => {
+    if ((state === 'ready' && previousState !== 'ready') || version !== previousVersion) {
+      void refreshCachedModels();
+    }
   },
 );
 

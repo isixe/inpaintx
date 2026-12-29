@@ -26,18 +26,14 @@ function onSelect(value: EditMode) {
 </script>
 
 <template>
-  <div
-    class="flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
-    role="group"
-    :aria-label="t('editMode')"
-  >
+  <div class="flex items-center gap-0.5 rounded-lg p-1" role="group" :aria-label="t('editMode')">
     <Tooltip v-for="mode in modes" :key="mode.value" :content="mode.desc" side="bottom">
       <button
         type="button"
         class="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
         :class="
           props.modelValue === mode.value
-            ? 'bg-accent text-foreground shadow-sm'
+            ? 'bg-accent text-foreground'
             : 'text-muted-foreground hover:text-foreground'
         "
         :aria-pressed="props.modelValue === mode.value"

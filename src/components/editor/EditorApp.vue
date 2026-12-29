@@ -1280,26 +1280,24 @@ const modelProgressRatio = computed(() =>
 
 const modelDownloadNotice = computed<DownloadNotice | null>(() => {
   if (modelStatus.state !== 'loading') return null;
-  const downloading = modelProgress.loaded < modelProgress.total;
+  // Only show the top card while bytes are actually downloading; cached models
+  // and the init/loading phase stay silent.
+  if (modelProgress.loaded <= 0 || modelProgress.loaded >= modelProgress.total) return null;
   return {
     key: 'model',
-    title: downloading
-      ? t('toastDownloadingModel', { label: selectedModel.value.label })
-      : t('toastLoadingModel', { label: selectedModel.value.label }),
+    title: t('toastDownloadingModel', { label: selectedModel.value.label }),
     detail: modelProgress.label,
     progress: modelProgressRatio.value,
   };
 });
 
 const regionDownloadNotice = computed<DownloadNotice | null>(() => {
-  if (!regionProgress.loading) return null;
+  if (!regionProgress.loading || regionProgress.cached) return null;
+  if (regionProgress.loaded <= 0 || regionProgress.loaded >= regionProgress.total) return null;
   const model = getRegionModelById(selectedRegionModelId.value);
-  const downloading = regionProgress.loaded < regionProgress.total && !regionProgress.cached;
   return {
     key: 'region',
-    title: downloading
-      ? t('toastDownloadingRegionModel', { label: model.label })
-      : t('toastLoadingRegionModel', { label: model.label }),
+    title: t('toastDownloadingRegionModel', { label: model.label }),
     detail: regionProgress.label,
     progress: Math.min(1, regionProgress.loaded / Math.max(1, regionProgress.total)),
   };

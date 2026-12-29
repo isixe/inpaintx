@@ -66,7 +66,9 @@ export const MODEL_CONFIG = {
           input: 'image-mask-f32',
           descKey: 'modelDescLamaDynamic',
           sources: 'https://huggingface.co/AUXOUT-TEAM/agit-lama-inpainting/resolve/main/lama_fp16w.onnx',
-          mirrors: ['https://www.modelscope.cn/models/Rokaa111/lama-dynamic/resolve/master/lama_fp16w.onnx'],
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/agit-lama-inpainting/resolve/master/lama_fp16w.onnx',
+          ],
         },
       ],
     },
@@ -95,7 +97,7 @@ export const MODEL_CONFIG = {
           descKey: 'modelDescSamEncoder',
           sources: 'https://huggingface.co/tonyyang2000/EdgeSAM/resolve/main/edge_sam_3x_encoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/edge_sam_3x_encoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/EdgeSAM/resolve/master/edge_sam_3x_encoder.onnx',
           ],
         },
         {
@@ -108,7 +110,7 @@ export const MODEL_CONFIG = {
           descKey: 'modelDescSamDecoder',
           sources: 'https://huggingface.co/tonyyang2000/EdgeSAM/resolve/main/edge_sam_3x_decoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/edge_sam_3x_decoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/EdgeSAM/resolve/master/edge_sam_3x_decoder.onnx',
           ],
         },
       ],
@@ -129,7 +131,7 @@ export const MODEL_CONFIG = {
           descKey: 'modelDescSamEncoder',
           sources: 'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/vision_encoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/slimsam_vision_encoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/slimsam-77-uniform/resolve/master/onnx/vision_encoder.onnx',
           ],
         },
         {
@@ -143,7 +145,7 @@ export const MODEL_CONFIG = {
           sources:
             'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/prompt_encoder_mask_decoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/slimsam_prompt_encoder_mask_decoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/slimsam-77-uniform/resolve/master/onnx/prompt_encoder_mask_decoder.onnx',
           ],
         },
       ],
@@ -164,7 +166,7 @@ export const MODEL_CONFIG = {
           descKey: 'modelDescSamEncoder',
           sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_ti_encoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_ti_encoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/EfficientSAM/resolve/master/efficientsam_ti_encoder.onnx',
           ],
         },
         {
@@ -177,7 +179,7 @@ export const MODEL_CONFIG = {
           descKey: 'modelDescSamDecoder',
           sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_ti_decoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_ti_decoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/EfficientSAM/resolve/master/efficientsam_ti_decoder.onnx',
           ],
         },
       ],
@@ -232,7 +234,7 @@ export const MODEL_CONFIG = {
           descKey: 'modelDescSamEncoder',
           sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_s_encoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_s_encoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/EfficientSAM/resolve/master/efficientsam_s_encoder.onnx',
           ],
         },
         {
@@ -245,7 +247,7 @@ export const MODEL_CONFIG = {
           descKey: 'modelDescSamDecoder',
           sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_s_decoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_s_decoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/EfficientSAM/resolve/master/efficientsam_s_decoder.onnx',
           ],
         },
       ],
@@ -265,11 +267,13 @@ export const MODEL_CONFIG = {
           input: 'image-mask-f32',
           descKey: 'modelDescSamEncoder',
           // The upstream export carries two malformed intermediate value_info
-          // entries that current onnxruntime-web rejects; the mirror has them
-          // stripped (weights unchanged).
+          // entries that current onnxruntime-web rejects; they are stripped
+          // in memory after download (weights unchanged).
           sources:
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/sam2_hiera_tiny_encoder.onnx',
-          mirrors: [],
+            'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/vision_encoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/sam2-hiera-tiny/resolve/master/onnx/vision_encoder.onnx',
+          ],
         },
         {
           id: 'sam2-tiny-decoder',
@@ -282,7 +286,7 @@ export const MODEL_CONFIG = {
           sources:
             'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/prompt_encoder_mask_decoder.onnx',
           mirrors: [
-            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/sam2_hiera_tiny_prompt_encoder_mask_decoder.onnx',
+            'https://www.modelscope.cn/models/Rokaa111/sam2-hiera-tiny/resolve/master/onnx/prompt_encoder_mask_decoder.onnx',
           ],
         },
       ],

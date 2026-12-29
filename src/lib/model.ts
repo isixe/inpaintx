@@ -9,6 +9,7 @@ import {
   type ModelDescriptor,
 } from './config';
 import { t } from './i18n';
+import { stripEmptyValueInfoShapes } from './onnx-patch';
 
 export interface ModelLoadResult {
   buffer: ArrayBuffer;
@@ -329,7 +330,10 @@ export async function loadModelBuffer(options: {
 
   for (const source of candidates) {
     try {
-      const buffer = await fetchWithProgress(source.url, onProgress, signal);
+      let buffer = await fetchWithProgress(source.url, onProgress, signal);
+      if (model.id === 'sam2-tiny-encoder') {
+        buffer = stripEmptyValueInfoShapes(buffer);
+      }
       const cached = await cacheModel(buffer, model);
       return { buffer, source: source.label, cached };
     } catch (error) {

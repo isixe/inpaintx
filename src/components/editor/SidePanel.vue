@@ -15,7 +15,7 @@ import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
-import { ALL_MODELS, MODELS, MODEL_GROUPS, REGION_MODELS, getModelById } from '@/lib/config';
+import { ALL_MODELS, MODELS, MODEL_GROUPS, REGION_MODELS, SAM_MODEL_GROUP, getModelById } from '@/lib/config';
 import { formatBytes } from '@/lib/image';
 import { inspectCachedModel } from '@/lib/model';
 import type { ModelStatus, OutputFormat } from '@/lib/types';
@@ -112,6 +112,7 @@ const regionModelOptions = computed(() =>
     label: model.label,
     description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
     done: model.models.every((file) => cachedModelIds.value.has(file.id)),
+    group: SAM_MODEL_GROUP.label,
   })),
 );
 

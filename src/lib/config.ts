@@ -61,16 +61,27 @@ export type ModelTensors =
 
 import { MODEL_CONFIG } from '../config/models';
 
-/** A model family (e.g. LaMa, MI-GAN) shown as a section heading in pickers. */
+/** One region detection model bundle inside the SAM model group. */
+export interface RegionModelConfig {
+  id: string;
+  /** Brand/name, intentionally not translated. */
+  label: string;
+  /** Worker tensor protocol for this model. */
+  kind: RegionModelKind;
+  /** Description shown in the model picker/card. */
+  descKey: ModelDescKey;
+  /** Model files that make up the model; downloaded and cached together. */
+  models: ModelDescriptor[];
+}
+
+/** A model family (e.g. LaMa, MI-GAN, SAM) shown as a section heading in pickers. */
 export interface ModelGroupDescriptor {
   id: string;
   /** Group heading; a brand name, intentionally not translated. */
   label: string;
   models: ModelDescriptor[];
-  /** Region models only: worker tensor protocol for this group. */
-  kind?: RegionModelKind;
-  /** Region models only: description shown in the model picker/card. */
-  descKey?: ModelDescKey;
+  /** Segment groups only: region model bundles grouped under this heading. */
+  regions?: RegionModelConfig[];
 }
 
 export type ModelCategoryId = 'inpaint' | 'segment';
@@ -84,8 +95,8 @@ export interface ModelCategoryDescriptor {
 /** Inpainting model groups (MI-GAN, LaMa, …). */
 export const MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_CONFIG.inpaint;
 
-/** Region segmentation model groups (SAM-family click detection). */
-export const SAM_MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_CONFIG.segment;
+/** Region segmentation model group (SAM-family click detection). */
+export const SAM_MODEL_GROUP: ModelGroupDescriptor = MODEL_CONFIG.segment[0];
 
 /** Flat view over all inpainting models, preserving group order. */
 export const MODELS: ModelDescriptor[] = MODEL_GROUPS.flatMap((group) => group.models);
@@ -98,10 +109,13 @@ export const MODEL_CATEGORIES: ModelCategoryDescriptor[] = [
 
 /** Flat view over every model listed in settings (all categories). */
 export const ALL_MODELS: ModelDescriptor[] = MODEL_CATEGORIES.flatMap((category) =>
-  category.groups.flatMap((group) => group.models),
+  category.groups.flatMap((group) => [
+    ...group.models,
+    ...(group.regions ?? []).flatMap((region) => region.models),
+  ]),
 );
 
-/** One selectable region detection model (a whole segmentation model group). */
+/** One selectable region detection model (a bundled encoder/decoder pair). */
 export interface RegionModelDescriptor {
   id: string;
   /** Brand/name, intentionally not translated. */
@@ -116,15 +130,15 @@ export interface RegionModelDescriptor {
 }
 
 /** Region detection models offered in the editor's model picker. */
-export const REGION_MODELS: RegionModelDescriptor[] = SAM_MODEL_GROUPS.map((group) => ({
-  id: group.id,
-  label: group.label,
-  kind: group.kind ?? 'mobilesam',
-  descKey: group.descKey ?? 'modelDescSamRegion',
-  models: group.models,
-  encoder: group.models[0],
-  decoder: group.models[1],
-  expectedBytes: group.models.reduce((sum, model) => sum + model.expectedBytes, 0),
+export const REGION_MODELS: RegionModelDescriptor[] = (SAM_MODEL_GROUP.regions ?? []).map((region) => ({
+  id: region.id,
+  label: region.label,
+  kind: region.kind,
+  descKey: region.descKey,
+  models: region.models,
+  encoder: region.models[0],
+  decoder: region.models[1],
+  expectedBytes: region.models.reduce((sum, model) => sum + model.expectedBytes, 0),
 }));
 
 export function getRegionModelById(id: string | null | undefined): RegionModelDescriptor {

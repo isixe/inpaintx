@@ -202,7 +202,7 @@ interface SettingsModelCard {
   isDefaultModel: boolean;
 }
 
-const regionModelsByGroupId = new Map(REGION_MODELS.map((region) => [region.id, region]));
+const regionModelsById = new Map(REGION_MODELS.map((region) => [region.id, region]));
 
 function buildInpaintCard(model: ModelDescriptor): SettingsModelCard {
   const task = modelTasks[model.id];
@@ -243,11 +243,15 @@ function buildRegionCard(region: RegionModelDescriptor): SettingsModelCard {
 }
 
 const activeModelCards = computed(() =>
-  activeModelGroups.value.map((group) => {
-    const region = regionModelsByGroupId.get(group.id);
-    const cards = region ? [buildRegionCard(region)] : group.models.map(buildInpaintCard);
-    return { group, cards };
-  }),
+  activeModelGroups.value.map((group) => ({
+    group,
+    cards: group.regions
+      ? group.regions.flatMap((region) => {
+          const descriptor = regionModelsById.get(region.id);
+          return descriptor ? [buildRegionCard(descriptor)] : [];
+        })
+      : group.models.map(buildInpaintCard),
+  })),
 );
 
 function cardProgressPercent(card: SettingsModelCard): number {
@@ -468,7 +472,7 @@ async function handleDownloadModel(model: ModelDescriptor) {
 
 function handleCardDownload(card: SettingsModelCard) {
   if (card.isRegion) {
-    const region = regionModelsByGroupId.get(card.key);
+    const region = regionModelsById.get(card.key);
     if (region) void handleDownloadRegionModel(region);
     return;
   }
@@ -484,7 +488,7 @@ function handleCardDownload(card: SettingsModelCard) {
 
 async function handleCardDelete(card: SettingsModelCard) {
   if (card.isRegion) {
-    const region = regionModelsByGroupId.get(card.key);
+    const region = regionModelsById.get(card.key);
     if (region) await handleDeleteRegionModel(region);
     return;
   }

@@ -9,15 +9,6 @@
  */
 import type { ModelCategoryId, ModelGroupDescriptor } from '../lib/config';
 
-const HF_SAM_BASE = 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main';
-const MS_SAM_BASE = 'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master';
-const HF_EDGE_SAM_BASE = 'https://huggingface.co/tonyyang2000/EdgeSAM/resolve/main';
-const HF_SLIM_SAM_BASE = 'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx';
-const HF_EFFICIENT_SAM_BASE = 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main';
-const HF_SAM2_BASE = 'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx';
-// New region model files are uploaded alongside MobileSAM in the same repo.
-const MS_REGION_SAM_BASE = MS_SAM_BASE;
-
 export const MODEL_CONFIG = {
   inpaint: [
     {
@@ -102,8 +93,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 22_098_300,
           input: 'image-mask-f32',
           descKey: 'modelDescSamEncoder',
-          sources: `${HF_EDGE_SAM_BASE}/edge_sam_3x_encoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/edge_sam_3x_encoder.onnx`],
+          sources: 'https://huggingface.co/tonyyang2000/EdgeSAM/resolve/main/edge_sam_3x_encoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/edge_sam_3x_encoder.onnx',
+          ],
         },
         {
           id: 'edgesam-decoder',
@@ -113,8 +106,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 15_937_006,
           input: 'image-mask-f32',
           descKey: 'modelDescSamDecoder',
-          sources: `${HF_EDGE_SAM_BASE}/edge_sam_3x_decoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/edge_sam_3x_decoder.onnx`],
+          sources: 'https://huggingface.co/tonyyang2000/EdgeSAM/resolve/main/edge_sam_3x_decoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/edge_sam_3x_decoder.onnx',
+          ],
         },
       ],
     },
@@ -132,8 +127,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 23_276_014,
           input: 'image-mask-f32',
           descKey: 'modelDescSamEncoder',
-          sources: `${HF_SLIM_SAM_BASE}/vision_encoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/slimsam_vision_encoder.onnx`],
+          sources: 'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/vision_encoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/slimsam_vision_encoder.onnx',
+          ],
         },
         {
           id: 'slimsam-decoder',
@@ -143,8 +140,11 @@ export const MODEL_CONFIG = {
           expectedBytes: 16_557_892,
           input: 'image-mask-f32',
           descKey: 'modelDescSamDecoder',
-          sources: `${HF_SLIM_SAM_BASE}/prompt_encoder_mask_decoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/slimsam_prompt_encoder_mask_decoder.onnx`],
+          sources:
+            'https://huggingface.co/Xenova/slimsam-77-uniform/resolve/main/onnx/prompt_encoder_mask_decoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/slimsam_prompt_encoder_mask_decoder.onnx',
+          ],
         },
       ],
     },
@@ -162,8 +162,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 24_799_761,
           input: 'image-mask-f32',
           descKey: 'modelDescSamEncoder',
-          sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_ti_encoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_ti_encoder.onnx`],
+          sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_ti_encoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_ti_encoder.onnx',
+          ],
         },
         {
           id: 'efficientsam-ti-decoder',
@@ -173,8 +175,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 16_565_728,
           input: 'image-mask-f32',
           descKey: 'modelDescSamDecoder',
-          sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_ti_decoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_ti_decoder.onnx`],
+          sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_ti_decoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_ti_decoder.onnx',
+          ],
         },
       ],
     },
@@ -192,8 +196,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 28_016_162,
           input: 'image-mask-f32',
           descKey: 'modelDescSamEncoder',
-          sources: `${HF_SAM_BASE}/mobile_sam_encoder.onnx`,
-          mirrors: [`${MS_SAM_BASE}/mobile_sam_encoder.onnx`],
+          sources: 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main/mobile_sam_encoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/mobile_sam_encoder.onnx',
+          ],
         },
         {
           id: 'sam-decoder',
@@ -203,8 +209,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 16_500_644,
           input: 'image-mask-f32',
           descKey: 'modelDescSamDecoder',
-          sources: `${HF_SAM_BASE}/mobile_sam_decoder.onnx`,
-          mirrors: [`${MS_SAM_BASE}/mobile_sam_decoder.onnx`],
+          sources: 'https://huggingface.co/hkn1304/mobilesam-onnx/resolve/main/mobile_sam_decoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/mobile_sam_decoder.onnx',
+          ],
         },
       ],
     },
@@ -222,8 +230,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 89_558_337,
           input: 'image-mask-f32',
           descKey: 'modelDescSamEncoder',
-          sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_s_encoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_s_encoder.onnx`],
+          sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_s_encoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_s_encoder.onnx',
+          ],
         },
         {
           id: 'efficientsam-s-decoder',
@@ -233,8 +243,10 @@ export const MODEL_CONFIG = {
           expectedBytes: 16_565_728,
           input: 'image-mask-f32',
           descKey: 'modelDescSamDecoder',
-          sources: `${HF_EFFICIENT_SAM_BASE}/efficientsam_s_decoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/efficientsam_s_decoder.onnx`],
+          sources: 'https://huggingface.co/yunyangx/EfficientSAM/resolve/main/efficientsam_s_decoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/efficientsam_s_decoder.onnx',
+          ],
         },
       ],
     },
@@ -255,7 +267,8 @@ export const MODEL_CONFIG = {
           // The upstream export carries two malformed intermediate value_info
           // entries that current onnxruntime-web rejects; the mirror has them
           // stripped (weights unchanged).
-          sources: `${MS_REGION_SAM_BASE}/sam2_hiera_tiny_encoder.onnx`,
+          sources:
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/sam2_hiera_tiny_encoder.onnx',
           mirrors: [],
         },
         {
@@ -266,8 +279,11 @@ export const MODEL_CONFIG = {
           expectedBytes: 20_657_357,
           input: 'image-mask-f32',
           descKey: 'modelDescSamDecoder',
-          sources: `${HF_SAM2_BASE}/prompt_encoder_mask_decoder.onnx`,
-          mirrors: [`${MS_REGION_SAM_BASE}/sam2_hiera_tiny_prompt_encoder_mask_decoder.onnx`],
+          sources:
+            'https://huggingface.co/onnx-community/sam2-hiera-tiny/resolve/main/onnx/prompt_encoder_mask_decoder.onnx',
+          mirrors: [
+            'https://www.modelscope.cn/models/Rokaa111/mobilesam-onnx/resolve/master/sam2_hiera_tiny_prompt_encoder_mask_decoder.onnx',
+          ],
         },
       ],
     },

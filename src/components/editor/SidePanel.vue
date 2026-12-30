@@ -273,7 +273,7 @@ function onFormatChange(value: string) {
               type="text"
               class="h-9 w-full rounded-md border border-border bg-transparent px-3 text-[13px] outline-none transition placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-50"
               :placeholder="t('sideTextQueryPlaceholder')"
-              :disabled="textLocked"
+              :disabled="props.busy"
               @keydown.enter="emit('matchText', textQuery)"
             />
 
@@ -337,7 +337,7 @@ function onFormatChange(value: string) {
             <Select
               :model-value="props.selectedOcrModel"
               :options="ocrModelOptions"
-              :disabled="textLocked"
+              :disabled="props.busy"
               content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
               @update:model-value="emit('selectOcrModel', $event)"
             />

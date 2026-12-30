@@ -1007,7 +1007,9 @@ function resetOcrDetector() {
 }
 
 function handleSelectOcrModel(id: string) {
-  if (textBusy.value) return;
+  // Switching models is allowed while a detection/recognition pass is running:
+  // resetOcrDetector() bumps the run token and resets the busy flags, so the
+  // stale worker task is discarded before the selected model starts loading.
   if (id === selectedOcrModelId.value) {
     if (!ocrDetector.isReady && !ocrProgress.loading) void ensureOcrModelLoaded();
     return;

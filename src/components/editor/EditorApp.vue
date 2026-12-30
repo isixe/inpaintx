@@ -22,6 +22,7 @@ import {
   ZoomOut,
 } from '@lucide/vue';
 import AppHeader from '@/components/AppHeader.vue';
+import RelatedTools from '@/components/RelatedTools.vue';
 import EmptyState from '@/components/editor/EmptyState.vue';
 import ModeToggle from '@/components/editor/ModeToggle.vue';
 import SidePanel from '@/components/editor/SidePanel.vue';
@@ -2185,8 +2186,9 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <aside v-if="source" class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-white lg:block">
+      <aside class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-white lg:block">
         <SidePanel
+          v-if="source"
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
           v-model:quality="quality"
@@ -2233,6 +2235,7 @@ onBeforeUnmount(() => {
           @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
         />
+        <RelatedTools v-else class="p-4" />
       </aside>
 
       <div v-if="source" class="shrink-0 border-t border-border/80 bg-white lg:hidden">

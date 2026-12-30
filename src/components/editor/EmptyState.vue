@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import RelatedTools from '@/components/RelatedTools.vue';
 import { locale, t } from '@/lib/i18n';
 
 const emit = defineEmits<{ pick: [] }>();
@@ -163,10 +162,6 @@ const colorIconUrl = asset('icon_color.png');
             </div>
           </div>
         </div>
-      </div>
-
-      <div class="relative z-20 w-full px-4 pb-6 lg:hidden">
-        <RelatedTools />
       </div>
     </div>
   </div>

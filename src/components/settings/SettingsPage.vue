@@ -29,6 +29,7 @@ import {
   Zap,
 } from '@lucide/vue';
 import AppHeader from '@/components/AppHeader.vue';
+import RelatedTools from '@/components/RelatedTools.vue';
 import Button from '@/components/ui/Button.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import Slider from '@/components/ui/Slider.vue';
@@ -826,6 +827,10 @@ onBeforeUnmount(() => {
                 </span>
               </button>
             </nav>
+
+            <div class="hidden min-w-0 lg:block lg:mt-auto">
+              <RelatedTools />
+            </div>
           </div>
         </aside>
 

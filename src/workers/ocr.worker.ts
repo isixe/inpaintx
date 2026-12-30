@@ -340,9 +340,9 @@ function preprocessRec(box: RecBoxRef, source: OffscreenCanvas): Float32Array | 
   const plane = REC_HEIGHT * targetW;
   for (let i = 0; i < plane; i += 1) {
     // Channel 0 = blue, 1 = green, 2 = red (PP-OCR rec expects BGR).
-    tensor[i] = (data[i * 4 + 2] / 255) * REC_SCALE + REC_OFFSET;
-    tensor[plane + i] = (data[i * 4 + 1] / 255) * REC_SCALE + REC_OFFSET;
-    tensor[2 * plane + i] = (data[i * 4] / 255) * REC_SCALE + REC_OFFSET;
+    tensor[i] = data[i * 4 + 2] * REC_SCALE + REC_OFFSET;
+    tensor[plane + i] = data[i * 4 + 1] * REC_SCALE + REC_OFFSET;
+    tensor[2 * plane + i] = data[i * 4] * REC_SCALE + REC_OFFSET;
   }
   return tensor;
 }

@@ -793,6 +793,7 @@ async function handleFiles(files: File[]) {
       await activateIndex(items.value.length - created.length);
     }
     void ensureModel().catch(() => undefined);
+    if (editMode.value === 'text') void runTextDetection();
   } finally {
     loadingImage.value = false;
   }
@@ -1073,7 +1074,10 @@ async function runTextDetection() {
 async function matchTextBoxes(query: string) {
   const item = activeItem.value;
   if (!item || textBusy.value) return;
-  const needle = query.trim().toLowerCase();
+  // OCR often drops spaces (especially in tight crops), so compare without
+  // whitespace to keep exact-text matching predictable across both models.
+  const normalize = (value: string) => value.replace(/\s+/g, '').toLowerCase();
+  const needle = normalize(query);
   if (!needle) return;
   // Boxes from another image need a fresh detection first: the worker only
   // keeps the RGBA of the most recently detected image.
@@ -1107,7 +1111,7 @@ async function matchTextBoxes(query: string) {
     let matched = 0;
     for (const box of boxes) {
       const text = box.text;
-      box.selected = text !== null && text !== '' && text.toLowerCase().includes(needle);
+      box.selected = text !== null && normalize(text).includes(needle);
       if (box.selected) matched += 1;
     }
     if (!matched) showToast(t('toastOcrMatchEmpty', { query: query.trim() }), 'info');

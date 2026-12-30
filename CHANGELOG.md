@@ -4,19 +4,25 @@
 
 ### 中文
 
-- 新增「文本反选」模式：基于 PP-OCRv5 mobile 在浏览器本地检测并识别文字，支持点击/拖拽文本框、按精确文本匹配批量选中，生成的字形蒙版可与已有笔刷叠加
-- 优化 OCR 字形蒙版：降低采样阈值并对蒙版做自适应膨胀（额外 +2px），覆盖完整笔画与边缘
-- 设置页模型库新增「文本识别」分类，PP-OCRv5 Mobile（检测 + 识别 + 词典）随应用下载并支持缓存管理，可一键进入文本反选模式
-- 桌面端模式切换器移至图片区域顶部居中，支持收起/展开（收起时仅保留贴顶的箭头标签），移动端不显示收起按钮
+- 新增「文本选区」模式：浏览器本地 PP-OCR 检测并识别文字，支持点选/拖拽文本框、按精确文本匹配批量选中，选中文本框的整框矩形直接填入蒙版并与已有笔刷叠加
+- 文本识别模型库支持 PP-OCRv4 Mobile（默认）与 PP-OCRv5 Mobile 切换并持久化选择；进入文本模式即开始加载模型，初始化期间文本输入框与模型下拉框保持可用，切换模型会取消当前任务并重新加载或下载新模型
+- 修复 OCR 识别与匹配：CTC 输出按 [batch, steps, classes] 三维解码、词典保留空白字符、识别输入归一化到 [-1, 1]；精确文本匹配忽略空白差异；文本模式下上传图片自动检测文本框
+- 修复模型缓存：小体积资源（如字符词典）按预期大小下限校验 IndexedDB 缓存，不再每次重复下载；命中缓存时不再误报“正在下载模型”
+- 编辑模式（笔刷 / 区域 / 文本选区）选择持久化到本地，下次进入界面或上传图片时保持
+- 桌面端模式切换器移至图片区域顶部居中，支持收起/展开（收起时仅保留贴顶的箭头标签），移动端不显示收起按钮；移除模式按钮的悬停提示
+- 侧边栏「文本选区」标题置于卡片上方作为标签，检测文本按钮使用浅绿色背景
 - 区域检测模型库新增 RepViT-SAM 与 EfficientViT-SAM L0，并支持将区域检测模型固定为默认
 - 修复设置页模型分类标签选中高亮不明显的问题，调整 SAM 2.1 Tiny 在模型列表中的排序位置
 
 ### English
 
-- Added Text select mode: PP-OCRv5 mobile runs locally in the browser to detect and recognize text, with click/drag text boxes, exact-text batch matching, and a glyph mask that unions with existing brush strokes
-- Improved the OCR glyph mask: lowered the sampling threshold and applied adaptive dilation (plus 2px) so strokes and edges are fully covered
-- Added a Text OCR category to the settings model library: PP-OCRv5 Mobile (detection + recognition + dictionary) downloads with the app, supports cache management, and jumps straight into text mode
-- Moved the desktop mode switcher to the top-center of the image area with collapse/expand (collapsed shows only a flush arrow tab); mobile hides the collapse button
+- Added Text selection mode: local PP-OCR detects and recognizes text in the browser, with click/drag text boxes, exact-text batch matching, and full text-box rectangles filled directly into the mask unioned with existing brush strokes
+- The text OCR model library offers PP-OCRv4 Mobile (default) and PP-OCRv5 Mobile with a persisted selection; entering text mode starts loading the model, the query input and model selector stay enabled while initializing, and switching models cancels the current task and loads or downloads the new model
+- Fixed OCR recognition and matching: CTC output decoded as [batch, steps, classes], dictionary whitespace preserved, recognizer input normalized to [-1, 1]; exact-text matching ignores whitespace; uploading an image in text mode auto-detects text boxes
+- Fixed model caching: small assets (e.g. the character dictionary) are validated against an expected-size floor in IndexedDB instead of being re-downloaded every time, and cached loads no longer report a false "downloading model" status
+- The selected edit mode (paint / region / text) persists across sessions
+- Moved the desktop mode switcher to the top-center of the image area with collapse/expand (collapsed shows only a flush arrow tab); mobile hides the collapse button; removed mode button tooltips
+- The Text selection title sits above the side panel card as a label and the detect-text button uses a light green background
 - Added RepViT-SAM and EfficientViT-SAM L0 to the region detection model library and allowed pinning a default region model
 - Fixed the low-contrast active highlight on settings model category tabs and reordered SAM 2.1 Tiny in the model list
 

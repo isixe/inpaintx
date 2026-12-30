@@ -9,34 +9,34 @@ export interface RelatedTool {
   descKey: MessageKey;
 }
 
-/** Tools shown on the related-tools settings page; favicons are self-hosted. */
+/** Tools shown on the related-tools settings page; favicons load from each tool's site. */
 export const RELATED_TOOLS: RelatedTool[] = [
   {
     id: 'bgx',
     name: 'bgx',
     url: 'https://bgx.itea.dev/',
-    favicon: '/images/related-tools/bgx.png',
+    favicon: 'https://bgx.itea.dev/favicon.png',
     descKey: 'relatedToolBgxDesc',
   },
   {
     id: 'bg2x',
     name: 'bg2x',
     url: 'https://bg2x.itea.dev/',
-    favicon: '/images/related-tools/bg2x.png',
+    favicon: 'https://bg2x.itea.dev/favicon.png',
     descKey: 'relatedToolBg2xDesc',
   },
   {
     id: 'image-dash',
     name: 'ImageDash',
     url: 'https://image-dash.itea.dev/',
-    favicon: '/images/related-tools/image-dash.png',
+    favicon: 'https://image-dash.itea.dev/favicon.ico',
     descKey: 'relatedToolImageDashDesc',
   },
   {
     id: 'picnook',
     name: 'PicNook',
     url: 'https://picnook.itea.dev/',
-    favicon: '/images/related-tools/picnook.png',
+    favicon: 'https://picnook.itea.dev/favicon.png',
     descKey: 'relatedToolPicNookDesc',
   },
 ];

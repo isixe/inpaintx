@@ -20,6 +20,7 @@ import { t } from '@/lib/i18n';
         <img
           :src="tool.favicon"
           :alt="tool.name"
+          referrerpolicy="no-referrer"
           class="size-5 rounded-sm object-contain"
           loading="lazy"
           decoding="async"

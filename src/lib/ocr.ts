@@ -248,8 +248,18 @@ export class OcrDetector {
     let dictLoaded = 0;
     let detCached = false;
     let dictCached = false;
+    let detDownloading = false;
+    let dictDownloading = false;
 
-    const reportProgress = (state: 'downloading' | 'initializing' = 'downloading') => {
+    const reportProgress = (state?: 'downloading' | 'initializing') => {
+      const downloading = detDownloading || dictDownloading;
+      if (!state) {
+        // Cache hits report their full size synchronously through onProgress.
+        // Wait until both assets are cached (or a real download starts) before
+        // emitting progress, so a cached start never flashes "downloading".
+        if (!downloading && !(detCached && dictCached)) return;
+        state = downloading ? 'downloading' : 'initializing';
+      }
       const loaded = Math.min(detLoaded, detTotal) + Math.min(dictLoaded, dictTotal);
       this.emitStatus({
         state,
@@ -266,7 +276,12 @@ export class OcrDetector {
           signal,
           onProgress: (loaded, _total, cached) => {
             detLoaded = loaded;
-            detCached = Boolean(cached);
+            if (cached) {
+              detCached = true;
+            } else {
+              detCached = false;
+              detDownloading = true;
+            }
             reportProgress();
           },
         }),
@@ -275,7 +290,12 @@ export class OcrDetector {
           signal,
           onProgress: (loaded, _total, cached) => {
             dictLoaded = loaded;
-            dictCached = Boolean(cached);
+            if (cached) {
+              dictCached = true;
+            } else {
+              dictCached = false;
+              dictDownloading = true;
+            }
             reportProgress();
           },
         }),
@@ -318,17 +338,22 @@ export class OcrDetector {
 
   private async doRecInit(): Promise<void> {
     const total = this.model.recognizer.expectedBytes;
-    this.emitStatus({ state: 'downloading', loaded: 0, total, cached: false });
+    let recCached = false;
     const recResult = await loadModelBuffer({
       model: this.model.recognizer,
       onProgress: (loaded, _loadedTotal, cached) => {
-        this.emitStatus({ state: 'downloading', loaded, total, cached: Boolean(cached) });
+        recCached = cached === true;
+        this.emitStatus(
+          recCached
+            ? { state: 'initializing', loaded: total, total, cached: true }
+            : { state: 'downloading', loaded, total, cached: false },
+        );
       },
     });
     if (this.abortController?.signal.aborted) {
       throw new Error('ocr detector disposed');
     }
-    this.emitStatus({ state: 'initializing', loaded: total, total });
+    this.emitStatus({ state: 'initializing', loaded: total, total, cached: recCached });
     const id = this.nextId;
     this.nextId += 1;
     await new Promise<void>((resolve, reject) => {
@@ -336,7 +361,7 @@ export class OcrDetector {
       this.requireWorker().postMessage({ type: 'init-rec', id, rec: recResult.buffer.slice(0) });
     });
     this.recReady = true;
-    this.emitStatus({ state: 'ready', loaded: total, total, cached: true });
+    this.emitStatus({ state: 'ready', loaded: total, total, cached: recCached });
   }
 
   private failAll(error: Error): void {

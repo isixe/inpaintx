@@ -404,7 +404,9 @@ function ensureOcrModelLoaded(): Promise<boolean> {
       ocrProgress.label = initializing
         ? t('progressInitializingModel')
         : regionProgressLabelFor(loaded, total);
-      if (textBusy.value) textBusyLabel.value = ocrProgress.label;
+      // Cached assets come straight from IndexedDB; keep the task label
+      // instead of flashing a model-loading status.
+      if (textBusy.value && !status.cached) textBusyLabel.value = ocrProgress.label;
     })
     .then(() => {
       if (detector !== ocrDetector) return false;
@@ -464,7 +466,9 @@ function ensureOcrRecognizerLoaded(): Promise<boolean> {
           ocrProgress.label = initializing
             ? t('progressInitializingModel')
             : regionProgressLabelFor(loaded, total);
-          if (textBusy.value) textBusyLabel.value = ocrProgress.label;
+          // Cached assets come straight from IndexedDB; keep the task label
+          // instead of flashing a model-loading status.
+          if (textBusy.value && !status.cached) textBusyLabel.value = ocrProgress.label;
         })
         .then(() => {
           if (detector !== ocrDetector) return false;

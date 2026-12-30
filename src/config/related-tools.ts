@@ -1,6 +1,6 @@
 import type { MessageKey } from '@/locales/messages';
 
-/** One external tool listed in the "related tools" sidebar. */
+/** One external tool listed on the related-tools settings page. */
 export interface RelatedTool {
   id: string;
   name: string;
@@ -9,34 +9,34 @@ export interface RelatedTool {
   descKey: MessageKey;
 }
 
-/** Tools shown in the related-tools sidebar on the home page. */
+/** Tools shown on the related-tools settings page; favicons are self-hosted. */
 export const RELATED_TOOLS: RelatedTool[] = [
-  {
-    id: 'bg2x',
-    name: 'bg2x',
-    url: 'https://bg2x.itea.dev/',
-    favicon: 'https://bg2x.itea.dev/favicon.png',
-    descKey: 'relatedToolBg2xDesc',
-  },
   {
     id: 'bgx',
     name: 'bgx',
     url: 'https://bgx.itea.dev/',
-    favicon: 'https://bgx.itea.dev/favicon.png',
+    favicon: '/images/related-tools/bgx.png',
     descKey: 'relatedToolBgxDesc',
+  },
+  {
+    id: 'bg2x',
+    name: 'bg2x',
+    url: 'https://bg2x.itea.dev/',
+    favicon: '/images/related-tools/bg2x.png',
+    descKey: 'relatedToolBg2xDesc',
   },
   {
     id: 'image-dash',
     name: 'ImageDash',
     url: 'https://image-dash.itea.dev/',
-    favicon: 'https://image-dash.itea.dev/favicon.ico',
+    favicon: '/images/related-tools/image-dash.png',
     descKey: 'relatedToolImageDashDesc',
   },
   {
     id: 'picnook',
     name: 'PicNook',
     url: 'https://picnook.itea.dev/',
-    favicon: 'https://picnook.itea.dev/favicon.png',
+    favicon: '/images/related-tools/picnook.png',
     descKey: 'relatedToolPicNookDesc',
   },
 ];

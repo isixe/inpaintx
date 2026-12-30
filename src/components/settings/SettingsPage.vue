@@ -26,6 +26,7 @@ import {
   Sun,
   Trash,
   UserRound,
+  Wrench,
   Zap,
 } from '@lucide/vue';
 import AppHeader from '@/components/AppHeader.vue';
@@ -89,7 +90,7 @@ import {
 import { appVersion } from '@/lib/version';
 import { navigate } from 'astro:transitions/client';
 
-type SectionId = 'general' | 'model' | 'performance' | 'cache' | 'appearance' | 'about';
+type SectionId = 'general' | 'model' | 'performance' | 'cache' | 'appearance' | 'about' | 'related-tools';
 
 const isDesktop = isDesktopApp();
 
@@ -134,6 +135,14 @@ const sections = computed(() => {
       heading: t('sectionCache'),
       intro: t('sectionCacheIntro'),
       icon: HardDrive,
+    },
+    {
+      id: 'related-tools' as const,
+      label: t('relatedToolsTitle'),
+      description: t('sectionRelatedToolsDescription'),
+      heading: t('relatedToolsTitle'),
+      intro: t('sectionRelatedToolsIntro'),
+      icon: Wrench,
     },
     {
       id: 'about' as const,
@@ -827,10 +836,6 @@ onBeforeUnmount(() => {
                 </span>
               </button>
             </nav>
-
-            <div class="hidden min-w-0 lg:block lg:mt-auto">
-              <RelatedTools />
-            </div>
           </div>
         </aside>
 
@@ -1268,7 +1273,7 @@ onBeforeUnmount(() => {
               </section>
             </div>
 
-            <div v-else class="space-y-4">
+            <div v-else-if="activeSection === 'about'" class="space-y-4">
               <a
                 href="https://github.com/isixe/inpaintx"
                 target="_blank"
@@ -1370,6 +1375,10 @@ onBeforeUnmount(() => {
                   <span class="mt-0.5 block text-[12px] text-muted-foreground"> MIT </span>
                 </span>
               </div>
+            </div>
+
+            <div v-else-if="activeSection === 'related-tools'">
+              <RelatedTools />
             </div>
           </div>
         </main>

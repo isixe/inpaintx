@@ -183,6 +183,8 @@ const zh = {
   sideRegionModel: '区域识别模型',
   sideOcrModel: '文本识别模型',
   relatedToolsTitle: '相关工具',
+  sectionRelatedToolsDescription: '浏览器端同类图片工具',
+  sectionRelatedToolsIntro: '以下工具与 InpaintX 一样主打浏览器本地处理，点击卡片即可前往体验。',
   relatedToolBg2xDesc: '浏览器端 AI 图片超分辨率（放大）工具，推理全部在本地完成。',
   relatedToolBgxDesc: '使用 AI 去除图片背景。',
   relatedToolImageDashDesc: '搜索引擎图片搜索启动器。',
@@ -539,6 +541,9 @@ const en: Record<MessageKey, string> = {
   sideRegionModel: 'Region detection model',
   sideOcrModel: 'OCR model',
   relatedToolsTitle: 'Related tools',
+  sectionRelatedToolsDescription: 'Browser-based image tools',
+  sectionRelatedToolsIntro:
+    'These tools run locally in your browser, just like InpaintX. Open a card to visit them.',
   relatedToolBg2xDesc: 'Browser-based AI image super-resolution with fully client-side inference.',
   relatedToolBgxDesc: 'Remove image backgrounds with AI.',
   relatedToolImageDashDesc: 'A search engine image search launcher.',

@@ -4,8 +4,12 @@ import {
   REGION_MODEL_ID_STORAGE_KEY,
   DEFAULT_REGION_MODEL_ID,
   DEFAULT_REGION_MODEL_ID_STORAGE_KEY,
+  OCR_MODEL_ID_STORAGE_KEY,
+  DEFAULT_OCR_MODEL_ID,
+  DEFAULT_OCR_MODEL_ID_STORAGE_KEY,
   MODELS,
   REGION_MODELS,
+  OCR_MODELS,
   DEFAULT_MODEL_ID,
   type ModelDescriptor,
 } from './config';
@@ -176,6 +180,48 @@ export function readDefaultRegionModelId(): string {
 export function persistDefaultRegionModelId(id: string): void {
   try {
     localStorage.setItem(DEFAULT_REGION_MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn(t('warnSaveDefaultModel'), error);
+  }
+}
+
+export function readSelectedOcrModelId(): string | null {
+  try {
+    return localStorage.getItem(OCR_MODEL_ID_STORAGE_KEY);
+  } catch (error) {
+    console.warn(t('warnReadModelSelection'), error);
+    return null;
+  }
+}
+
+export function persistSelectedOcrModelId(id: string): void {
+  try {
+    localStorage.setItem(OCR_MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn(t('warnSaveModelSelection'), error);
+  }
+}
+
+export function initialOcrModelId(): string {
+  const selectedId = readSelectedOcrModelId();
+  if (selectedId && OCR_MODELS.some((model) => model.id === selectedId)) return selectedId;
+  return readDefaultOcrModelId();
+}
+
+export function readDefaultOcrModelId(): string {
+  try {
+    const raw = localStorage.getItem(DEFAULT_OCR_MODEL_ID_STORAGE_KEY);
+    if (raw && OCR_MODELS.some((model) => model.id === raw)) return raw;
+    return DEFAULT_OCR_MODEL_ID;
+  } catch (error) {
+    console.warn(t('warnReadDefaultModel'), error);
+    return DEFAULT_OCR_MODEL_ID;
+  }
+}
+
+export function persistDefaultOcrModelId(id: string): void {
+  try {
+    localStorage.setItem(DEFAULT_OCR_MODEL_ID_STORAGE_KEY, id);
   } catch (error) {
     console.warn(t('warnSaveDefaultModel'), error);
   }

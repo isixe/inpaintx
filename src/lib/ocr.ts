@@ -1,7 +1,7 @@
 /**
  * OCR text detection + recognition for the text selection mode.
  *
- * Mirrors `SamDetector`: PP-OCRv5 mobile models run inside a dedicated worker
+ * Mirrors `SamDetector`: PP-OCR mobile models run inside a dedicated worker
  * (onnxruntime-web WASM/WebGPU). Buffers load through the shared model cache
  * (`loadModelBuffer`), so downloads persist in IndexedDB and are only fetched
  * once. The detector and its character dictionary load together; the

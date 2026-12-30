@@ -33,6 +33,7 @@ import {
   DEFAULT_MODEL_ID,
   MODELS,
   getModelById,
+  getOcrModelById,
   getRegionModelById,
   type ModelDescriptor,
 } from '@/lib/config';
@@ -52,9 +53,11 @@ import {
 import { Inpainter, detectThreads, type InferenceProvider } from '@/lib/inpainter';
 import {
   initialModelId,
+  initialOcrModelId,
   initialRegionModelId,
   loadModelBuffer,
   persistSelectedModelId,
+  persistSelectedOcrModelId,
   persistSelectedRegionModelId,
 } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
@@ -177,9 +180,9 @@ function resetSamDetector() {
   resetRegionProgress();
 }
 
-// OCR text detection (PP-OCRv5 mobile). Detector + dictionary load when text
-// mode starts; the recognizer downloads lazily on the first exact match.
-const ocrDetector = new OcrDetector();
+// OCR text detection (PP-OCR). Detector + dictionary load when text mode
+// starts; the recognizer downloads lazily on the first exact match.
+let ocrDetector = new OcrDetector(getOcrModelById(initialOcrModelId()));
 let ocrLoadPromise: Promise<boolean> | null = null;
 let ocrRecLoadPromise: Promise<boolean> | null = null;
 let ocrProgressUpdatedAt = 0;
@@ -228,6 +231,7 @@ const modelProgress = reactive({
 const selectedModelId = ref(DEFAULT_MODEL_ID);
 const selectedModel = computed(() => getModelById(selectedModelId.value));
 const selectedRegionModelId = ref(initialRegionModelId());
+const selectedOcrModelId = ref(initialOcrModelId());
 const threadCount = ref(detectThreads());
 const isolated = ref(typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
 const provider = ref<InferenceProvider>('wasm');
@@ -369,21 +373,25 @@ function ensureRegionModelLoaded(): Promise<boolean> {
 function ensureOcrModelLoaded(): Promise<boolean> {
   if (ocrLoadPromise) return ocrLoadPromise;
 
+  const detector = ocrDetector;
+  const model = getOcrModelById(selectedOcrModelId.value);
+  const defaultTotal = model.detector.expectedBytes + model.dictionary.expectedBytes;
   ocrProgress.loading = true;
   ocrProgress.loaded = 0;
-  ocrProgress.total = 0;
+  ocrProgress.total = defaultTotal;
   ocrProgress.cached = false;
   ocrProgress.label = t('progressPrepare');
   ocrProgressUpdatedAt = 0;
 
   let promise: Promise<boolean> | null = null;
-  promise = ocrDetector
+  promise = detector
     .ensureModels((status) => {
+      if (detector !== ocrDetector) return;
       if (status.state === 'ready') {
         ocrProgress.loading = false;
         return;
       }
-      const total = status.total || 0;
+      const total = status.total || defaultTotal;
       const loaded = Math.min(status.loaded ?? 0, total);
       const initializing =
         status.state === 'initializing' || (total > 0 && loaded >= total) || Boolean(status.cached);
@@ -399,12 +407,14 @@ function ensureOcrModelLoaded(): Promise<boolean> {
       if (textBusy.value) textBusyLabel.value = ocrProgress.label;
     })
     .then(() => {
+      if (detector !== ocrDetector) return false;
       ocrProgress.loading = false;
       ocrProgress.loaded = ocrProgress.total;
       modelCacheVersion.value += 1;
       return true;
     })
     .catch((error) => {
+      if (detector !== ocrDetector) return false;
       ocrProgress.loading = false;
       if (ocrLoadPromise === promise) ocrLoadPromise = null;
       const aborted =
@@ -426,36 +436,44 @@ function ensureOcrModelLoaded(): Promise<boolean> {
 function ensureOcrRecognizerLoaded(): Promise<boolean> {
   if (ocrRecLoadPromise) return ocrRecLoadPromise;
 
+  const detector = ocrDetector;
+  const model = getOcrModelById(selectedOcrModelId.value);
+  const defaultTotal = model.recognizer.expectedBytes;
   let promise: Promise<boolean> | null = null;
   promise = ensureOcrModelLoaded()
     .then((ok) => {
-      if (!ok) return false;
-      return ocrDetector
+      if (!ok || detector !== ocrDetector) return false;
+      return detector
         .ensureRecognizer((status) => {
+          if (detector !== ocrDetector) return;
           if (status.state === 'ready') {
             ocrProgress.loading = false;
             return;
           }
-          const total = status.total || 0;
+          const total = status.total || defaultTotal;
           const loaded = Math.min(status.loaded ?? 0, total);
-          const initializing = status.state === 'initializing' || (total > 0 && loaded >= total);
+          const initializing =
+            status.state === 'initializing' || (total > 0 && loaded >= total) || Boolean(status.cached);
           const now = performance.now();
           if (!initializing && now - ocrProgressUpdatedAt < 80) return;
           ocrProgressUpdatedAt = now;
           ocrProgress.loading = true;
           ocrProgress.loaded = loaded;
           ocrProgress.total = total;
+          ocrProgress.cached = Boolean(status.cached);
           ocrProgress.label = initializing
             ? t('progressInitializingModel')
             : regionProgressLabelFor(loaded, total);
           if (textBusy.value) textBusyLabel.value = ocrProgress.label;
         })
         .then(() => {
+          if (detector !== ocrDetector) return false;
           modelCacheVersion.value += 1;
           return true;
         });
     })
     .catch((error) => {
+      if (detector !== ocrDetector) return false;
       ocrProgress.loading = false;
       if (ocrRecLoadPromise === promise) ocrRecLoadPromise = null;
       const aborted =
@@ -969,8 +987,37 @@ let ocrKeyItem: BatchItem | null = null;
 let ocrKeyCounter = 0;
 let ocrRunToken = 0;
 
+/** Re-create the OCR worker for the currently selected model. */
+function resetOcrDetector() {
+  ocrDetector.dispose();
+  ocrDetector = new OcrDetector(getOcrModelById(selectedOcrModelId.value));
+  ocrImageKey = null;
+  ocrKeyItem = null;
+  ocrLoadPromise = null;
+  ocrRecLoadPromise = null;
+  ocrRunToken += 1;
+  textBusy.value = false;
+  textBusyLabel.value = '';
+  resetOcrProgress();
+}
+
+function handleSelectOcrModel(id: string) {
+  if (textBusy.value) return;
+  if (id === selectedOcrModelId.value) {
+    if (!ocrDetector.isReady && !ocrProgress.loading) void ensureOcrModelLoaded();
+    return;
+  }
+  selectedOcrModelId.value = id;
+  persistSelectedOcrModelId(id);
+  resetOcrDetector();
+  const item = activeItem.value;
+  if (item) item.textBoxes = [];
+  void ensureOcrModelLoaded();
+  if (editMode.value === 'text' && displayImage.value) void runTextDetection();
+}
+
 /**
- * Detects text boxes for the currently displayed image (PP-OCRv5 detector +
+ * Detects text boxes for the currently displayed image (PP-OCR detector +
  * dictionary) and replaces the item's previous boxes; selection starts empty.
  */
 async function runTextDetection() {
@@ -1118,9 +1165,9 @@ async function applySelectedTextMask() {
 }
 
 // Region mode uses the brush slot as its selection tool; text mode pans and
-// starts loading PP-OCRv5 (detector + dictionary) as soon as it is entered,
-// then detects boxes when an image is present. `immediate` also covers the
-// case where settings switched to text mode before the editor mounted.
+// starts loading the selected PP-OCR model (detector + dictionary) as soon as
+// it is entered, then detects boxes when an image is present. `immediate`
+// also covers switching to text mode from settings before the editor mounts.
 watch(
   editMode,
   (mode) => {
@@ -2141,6 +2188,7 @@ onBeforeUnmount(() => {
           :text-busy-label="textBusyLabel"
           :selected-model="selectedModelId"
           :selected-region-model="selectedRegionModelId"
+          :selected-ocr-model="selectedOcrModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
@@ -2166,6 +2214,7 @@ onBeforeUnmount(() => {
           @clear-all="clearAllImages"
           @select-model="handleSelectModel"
           @select-region-model="handleSelectRegionModel"
+          @select-ocr-model="handleSelectOcrModel"
           @detect-text="runTextDetection"
           @match-text="matchTextBoxes"
           @select-all-boxes="selectAllTextBoxes"
@@ -2189,6 +2238,7 @@ onBeforeUnmount(() => {
           :text-busy-label="textBusyLabel"
           :selected-model="selectedModelId"
           :selected-region-model="selectedRegionModelId"
+          :selected-ocr-model="selectedOcrModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
@@ -2214,6 +2264,7 @@ onBeforeUnmount(() => {
           @clear-all="clearAllImages"
           @select-model="handleSelectModel"
           @select-region-model="handleSelectRegionModel"
+          @select-ocr-model="handleSelectOcrModel"
           @detect-text="runTextDetection"
           @match-text="matchTextBoxes"
           @select-all-boxes="selectAllTextBoxes"

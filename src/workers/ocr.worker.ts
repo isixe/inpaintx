@@ -2,12 +2,13 @@
 /**
  * OCR worker (text selection mode).
  *
- * - Detector: PP-OCRv5 mobile DBNet export. The probability map is binarized,
+ * - Detector: PP-OCR mobile DBNet export. The probability map is binarized,
  *   split into connected components and expanded with the DB unclip offset to
  *   axis-aligned boxes; every component yields one box at the original image
  *   resolution. The whole box rectangle is used as the mask region.
- * - Recognizer: PP-OCRv5 mobile export with a CTC head over an 18,385-entry
- *   vocabulary (index 0 = blank, 1..N = dictionary lines, N+1 = space).
+ * - Recognizer: PP-OCR mobile export with a CTC head over the character
+ *   vocabulary supplied at init (index 0 = blank, 1..N = dictionary lines,
+ *   N+1 = space).
  */
 // Use the default build (jsep WASM runtime): unlike the `/webgpu` entry it
 // supports both WebGPU and WASM sessions.

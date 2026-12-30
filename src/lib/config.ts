@@ -205,6 +205,8 @@ export function getOcrModelById(id: string | null | undefined): OcrModelDescript
 }
 
 export const DEFAULT_OCR_MODEL_ID = OCR_MODELS[0].id;
+export const OCR_MODEL_ID_STORAGE_KEY = 'inpaintx.ocr-model';
+export const DEFAULT_OCR_MODEL_ID_STORAGE_KEY = 'inpaintx.default-ocr-model';
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;

@@ -378,7 +378,7 @@ export const MODEL_CONFIG = {
   ocr: [
     {
       id: 'pp-ocr',
-      label: 'PP-OCRv5',
+      label: 'PP-OCR',
       models: [],
       ocrs: [
         {
@@ -428,6 +428,55 @@ export const MODEL_CONFIG = {
                 'https://huggingface.co/opticsWolf/rapidocr-ppocrv5-onnx/resolve/main/ppocrv5_dict.txt',
               mirrors: [
                 'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv5/rec/ppocrv5_dict.txt',
+              ],
+            },
+          ],
+        },
+        {
+          id: 'pp-ocrv4-mobile',
+          label: 'PP-OCRv4 Mobile',
+          descKey: 'modelDescPpOcrDet',
+          models: [
+            {
+              id: 'pp-ocrv4-det-mobile',
+              label: 'PP-OCRv4 Mobile · Det',
+              name: 'ch_PP-OCRv4_det_mobile.onnx',
+              inputSize: 960,
+              expectedBytes: 4_745_517,
+              input: 'image-mask-f32',
+              descKey: 'modelDescPpOcrDet',
+              sources:
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_mobile.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.4.0/onnx/PP-OCRv4/det/ch_PP-OCRv4_det_infer.onnx',
+              ],
+            },
+            {
+              id: 'pp-ocrv4-rec-mobile',
+              label: 'PP-OCRv4 Mobile · Rec',
+              name: 'ch_PP-OCRv4_rec_mobile.onnx',
+              inputSize: 48,
+              expectedBytes: 10_857_958,
+              input: 'image-mask-f32',
+              descKey: 'modelDescPpOcrRec',
+              sources:
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/onnx/PP-OCRv4/rec/ch_PP-OCRv4_rec_mobile.onnx',
+              mirrors: [
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.4.0/onnx/PP-OCRv4/rec/ch_PP-OCRv4_rec_infer.onnx',
+              ],
+            },
+            {
+              id: 'pp-ocrv4-dict',
+              label: 'PP-OCRv4 · Dict',
+              name: 'ppocr_keys_v1.txt',
+              inputSize: 0,
+              expectedBytes: 26_249,
+              input: 'image-mask-f32',
+              descKey: 'modelDescPpOcrDict',
+              sources:
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/master/paddle/PP-OCRv4/rec/ch_PP-OCRv4_rec_mobile/ppocr_keys_v1.txt',
+              mirrors: [
+                'https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.4.0/paddle/PP-OCRv4/rec/ch_PP-OCRv4_rec_infer/ppocr_keys_v1.txt',
               ],
             },
           ],

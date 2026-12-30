@@ -61,14 +61,18 @@ import { initLocale, t } from '@/lib/i18n';
 import {
   clearCachedModel,
   initialModelId,
+  initialOcrModelId,
   initialRegionModelId,
   inspectCachedModel,
   loadModelBuffer,
   persistDefaultModelId,
+  persistDefaultOcrModelId,
   persistDefaultRegionModelId,
   persistSelectedModelId,
+  persistSelectedOcrModelId,
   persistSelectedRegionModelId,
   readDefaultModelId,
+  readDefaultOcrModelId,
   readDefaultRegionModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
@@ -176,8 +180,10 @@ const modelTasks = reactive<Record<string, ModelTask>>(
 );
 const selectedModelId = ref(initialModelId());
 const selectedRegionModelId = ref(initialRegionModelId());
+const selectedOcrModelId = ref(initialOcrModelId());
 const defaultModelId = ref(readDefaultModelId());
 const defaultRegionModelId = ref(readDefaultRegionModelId());
+const defaultOcrModelId = ref(readDefaultOcrModelId());
 
 const activeModelCategory = ref<ModelCategoryId>('inpaint');
 const activeModelGroups = computed(
@@ -259,7 +265,7 @@ function buildOcrCard(ocr: OcrModelDescriptor): SettingsModelCard {
     label: ocr.label,
     descKey: ocr.descKey,
     files: ocr.models,
-    selected: true,
+    selected: ocr.id === selectedOcrModelId.value,
     cached: tasks.every((task) => task.cached),
     downloading: tasks.some((task) => task.status === 'downloading'),
     loaded: tasks.reduce((sum, task) => sum + task.loaded, 0),
@@ -268,7 +274,7 @@ function buildOcrCard(ocr: OcrModelDescriptor): SettingsModelCard {
     expectedBytes: ocr.expectedBytes,
     isRegion: false,
     isOcr: true,
-    isDefaultModel: true,
+    isDefaultModel: ocr.id === defaultOcrModelId.value,
   };
 }
 
@@ -374,9 +380,20 @@ function handleSetDefaultRegionModel(region: RegionModelDescriptor) {
   showToast(t('toastDefaultModelSet', { label: region.label }), 'success');
 }
 
-/** Pin action shared by inpaint file cards and bundled region model cards. */
+function handleSetDefaultOcrModel(ocr: OcrModelDescriptor) {
+  if (defaultOcrModelId.value === ocr.id) return;
+  defaultOcrModelId.value = ocr.id;
+  persistDefaultOcrModelId(ocr.id);
+  showToast(t('toastDefaultModelSet', { label: ocr.label }), 'success');
+}
+
+/** Pin action shared by inpaint file cards and bundled region/OCR model cards. */
 function handleCardSetDefault(card: SettingsModelCard) {
-  if (card.isOcr) return;
+  if (card.isOcr) {
+    const ocr = ocrModelsById.get(card.key);
+    if (ocr) handleSetDefaultOcrModel(ocr);
+    return;
+  }
   if (card.isRegion) {
     const region = regionModelsById.get(card.key);
     if (region) handleSetDefaultRegionModel(region);
@@ -441,6 +458,10 @@ function handleConcurrencyChange(value: number) {
 function handleCardSelect(card: SettingsModelCard) {
   if (card.downloading) return;
   if (card.isOcr) {
+    if (selectedOcrModelId.value !== card.key) {
+      selectedOcrModelId.value = card.key;
+      persistSelectedOcrModelId(card.key);
+    }
     setEditMode('text');
     navigate('/');
     return;
@@ -943,7 +964,6 @@ onBeforeUnmount(() => {
                         <Trash class="size-3.5" />
                       </button>
                       <button
-                        v-if="!card.isOcr"
                         type="button"
                         class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                         :class="

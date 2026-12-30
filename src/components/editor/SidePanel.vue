@@ -16,7 +16,16 @@ import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
-import { ALL_MODELS, MODELS, MODEL_GROUPS, REGION_MODELS, SAM_MODEL_GROUP, getModelById } from '@/lib/config';
+import {
+  ALL_MODELS,
+  MODELS,
+  MODEL_GROUPS,
+  OCR_MODELS,
+  OCR_MODEL_GROUP,
+  REGION_MODELS,
+  SAM_MODEL_GROUP,
+  getModelById,
+} from '@/lib/config';
 import { formatBytes } from '@/lib/image';
 import { inspectCachedModel } from '@/lib/model';
 import type { ModelStatus, OutputFormat } from '@/lib/types';
@@ -29,6 +38,7 @@ const props = defineProps<{
   stage: 'prepare' | 'inference' | null;
   selectedModel: string;
   selectedRegionModel: string;
+  selectedOcrModel: string;
   modelState: ModelStatus['state'];
   modelError: string | null;
   modelProgress: number;
@@ -62,6 +72,7 @@ const emit = defineEmits<{
   exportResult: [];
   selectModel: [id: string];
   selectRegionModel: [id: string];
+  selectOcrModel: [id: string];
   retryModel: [];
   clearMask: [];
   clearAll: [];
@@ -136,6 +147,16 @@ const regionModelOptions = computed(() =>
     description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
     done: model.models.every((file) => cachedModelIds.value.has(file.id)),
     group: SAM_MODEL_GROUP.label,
+  })),
+);
+
+const ocrModelOptions = computed(() =>
+  OCR_MODELS.map((model) => ({
+    value: model.id,
+    label: model.label,
+    description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
+    done: model.models.every((file) => cachedModelIds.value.has(file.id)),
+    group: OCR_MODEL_GROUP.label,
   })),
 );
 
@@ -310,6 +331,16 @@ function onFormatChange(value: string) {
               <LoaderCircle class="size-3.5 animate-spin" />
               <span class="truncate">{{ props.textBusyLabel || t('sideTextDetecting') }}</span>
             </div>
+          </div>
+          <div>
+            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideOcrModel') }}</span>
+            <Select
+              :model-value="props.selectedOcrModel"
+              :options="ocrModelOptions"
+              :disabled="textLocked"
+              content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+              @update:model-value="emit('selectOcrModel', $event)"
+            />
           </div>
         </div>
 

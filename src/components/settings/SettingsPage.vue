@@ -1340,7 +1340,7 @@ onBeforeUnmount(() => {
                 >
                   <a
                     v-if="availableUpdate"
-                    :href="availableUpdate.releaseUrl"
+                    :href="availableUpdate.downloadUrl"
                     target="_blank"
                     rel="noopener noreferrer"
                     :class="buttonVariants({ variant: 'default', size: 'sm' })"

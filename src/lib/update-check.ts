@@ -7,7 +7,7 @@ const STORAGE_KEY = 'inpaintx.checkUpdates';
 export interface UpdateInfo {
   currentVersion: string;
   latestVersion: string;
-  releaseUrl: string;
+  downloadUrl: string;
 }
 
 function readPreference(): boolean {
@@ -95,6 +95,7 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
   return {
     currentVersion: appVersion,
     latestVersion: release.tag_name.replace(/^v/i, ''),
-    releaseUrl: release.html_url,
+    // Point users at the web download page instead of the raw GitHub release.
+    downloadUrl: 'https://inpaintx.itea.dev/download/',
   };
 }

@@ -1,5 +1,17 @@
 # 更新日志
 
+## v0.2.1
+
+### 中文
+
+- 设置页新增「相关工具」页面（位于「关于」上方），收录 bgx、bg2x、ImageDash、PicNook 等浏览器端同类工具，图标自托管，点击卡片新窗口打开
+- 站点新增 `_headers` 文件，允许跨域访问资源
+
+### English
+
+- Added a Related tools page in settings (above About) listing browser-based tools such as bgx, bg2x, ImageDash and PicNook with self-hosted icons; cards open in a new tab
+- Added a `_headers` file so site resources can be accessed cross-origin
+
 ## v0.2.0
 
 ### 中文

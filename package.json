@@ -1,6 +1,6 @@
 {
   "name": "inpaintx",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Browser-based image watermark removal and mask inpainting powered by LaMa ONNX and onnxruntime-web",

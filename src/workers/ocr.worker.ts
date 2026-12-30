@@ -394,8 +394,12 @@ async function handleRecognize(message: RecognizeMessage) {
       [inputName]: new ort.Tensor('float32', tensor, [1, 3, REC_HEIGHT, width]),
     });
     const output = Object.values(results)[0];
-    const [steps, classes] = output.dims as number[];
-    texts.push(ctcDecode(asFloat32(output), steps, classes));
+    // Both PP-OCRv4 and v5 export [batch, steps, classes]; derive steps from
+    // the flattened data so 2D exports also keep working.
+    const classes = output.dims[output.dims.length - 1] as number;
+    const data = asFloat32(output);
+    const steps = Math.floor(data.length / classes);
+    texts.push(ctcDecode(data, steps, classes));
   }
 
   self.postMessage({
@@ -410,10 +414,10 @@ async function handleRecognize(message: RecognizeMessage) {
 async function handleInit(message: InitMessage) {
   configureEnv(message.wasmPaths, message.threads);
   imageCache = null;
-  dict = message.dict
-    .split('\n')
-    .map((line) => line.replace(/\r$/, '').trim())
-    .filter((line) => line.length > 0);
+  // Keep dictionary characters intact (including whitespace glyphs such as
+  // U+3000); only strip CR line endings and trailing blank lines.
+  dict = message.dict.split('\n').map((line) => line.replace(/\r$/, ''));
+  while (dict.length > 0 && dict[dict.length - 1] === '') dict.pop();
   wantGpu = message.gpu;
 
   const det = await createSession(message.det, message.gpu);

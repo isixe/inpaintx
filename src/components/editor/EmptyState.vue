@@ -19,7 +19,7 @@ const colorIconUrl = asset('icon_color.png');
         class="relative mx-auto flex w-full max-w-[600px] flex-col px-4 pt-3 pb-2 sm:px-6 sm:pt-6 lg:px-0 lg:pt-8"
       >
         <div class="relative flex flex-1 flex-col">
-          <div class="relative z-20 pt-5 sm:pt-[30px]">
+          <div class="relative z-30 pt-5 sm:pt-[30px]">
             <h1
               class="max-w-[15ch] text-[1.75rem] leading-[1.14] font-extrabold tracking-[-0.025em] text-balance text-slate-900 sm:text-[1.75rem] lg:max-w-[64%] lg:text-[2.05rem] xl:text-[2.2rem] dark:text-slate-50"
             >

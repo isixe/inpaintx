@@ -22,16 +22,9 @@ InpaintX is a browser-based watermark removal and image inpainting tool powered 
   - _Region detection_: click a subject in the image to select the region with a SAM-family model, repainted into the mask with the current brush
   - _Text selection_: local PP-OCR detects and recognizes text in the image; click or drag text boxes, or select boxes by exact text match, and fill whole box rectangles into the mask
 - **Batch processing** — upload multiple images, paint per-image masks, and inpaint them in parallel
-- **Configurable concurrency** — batch parallelism is adjustable in settings (default 3, up to CPU cores − 1)
 - **Undo / redo** — mask strokes and repaired results are both reversible
-- **Image management** — thumbnails, image switcher, list view with batch select / download / delete, desktop navigation, and clear-all
-- **Model library** — inpainting, region detection, and OCR models grouped by family and category, sortable, with a pinned default per category
+- **View switching** — thumbnails, image switcher, list view with batch select / download / delete, desktop navigation, and clear-all
 - **Model management** — download, cache, reload, delete, and set default models from the settings page
-- **Model mirroring** — Hugging Face / ModelScope sources, probed for reachability before download and cached in IndexedDB for offline reuse
-- **Homepage redesign** — responsive landing layout with background art and feature highlights
-- **Download page** — desktop builds are listed from GitHub Releases with platform detection
-- **Desktop app** — Electron shell with startup update check, update notice, and manual update check in settings
-- **Related tools** — settings page section listing browser-based sibling tools with self-hosted icons
 - **Theming & i18n** — light / dark theme and Simplified Chinese / English UI
 
 ## Tech stack

@@ -12,37 +12,43 @@
 
 ## 介绍
 
-InpaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN、LaMa）的浏览器端水印擦除 / 图像修复工具。所有推理都在本地浏览器内完成：没有后端，图片也不会被上传。
+InpaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 模型（MI-GAN、LaMa、SAM 系列区域检测、PP-OCR 文本检测 / 识别）的浏览器端水印擦除 / 图像修复工具。所有推理都在本地浏览器内完成：没有后端，图片也不会被上传。
 
 ## 功能特性
 
 - **本地推理** — 支持 WebGPU 加速，未启用时回退到 WASM，数据不上传
-- **蒙版绘制** — 支持画笔与矩形蒙版、可调羽化，并可将当前蒙版应用到全部图片
+- **三种编辑模式** — 涂抹（画笔 / 矩形）、区域识别、文本选区，所选模式会持久化到本地
+  - _涂抹_：画笔或矩形蒙版，可调羽化，并可将当前蒙版应用到全部图片
+  - _区域识别_：基于 SAM 系列模型点击画面选中目标区域，按当前笔刷自动重涂进蒙版
+  - _文本选区_：浏览器本地 PP-OCR 检测并识别文字，支持点选 / 拖拽文本框，或按精确文本匹配批量选中，并将整框矩形填入蒙版
 - **批量处理** — 一次导入多张图片，分别涂抹蒙版后并行修复
 - **可配置并发** — 批量并行数可在设置中调整（默认 3，最大为 CPU 核心数 − 1）
 - **撤销 / 重做** — 蒙版笔迹与修复结果都支持历史回退
 - **图片管理** — 缩略图、图片切换、列表视图批量选择 / 下载 / 删除、桌面端导航与一键清空
-- **多种模型** — MI-GAN、LaMa 512（INT8 / FP16 / Dynamic），选择器按系列分组并可折叠
-- **模型管理** — 在设置页下载、缓存、重新加载、删除与设为默认模型
-- **模型镜像** — Hugging Face 主源配合 ModelScope 镜像，下载前探测可达性，并缓存到 IndexedDB 以便离线复用
+- **模型库** — 填充、区域检测与 OCR 模型按分类和系列分组，支持排序，并可为每个分类固定默认模型
+- **模型管理** — 在设置页下载、缓存、重新加载、删除模型并设置默认模型
+- **模型镜像** — 支持 Hugging Face / ModelScope 下载源，下载前探测可达性，并缓存到 IndexedDB 以便离线复用
 - **首页改版** — 全新响应式落地页，包含背景装饰与特性说明
 - **下载页** — 从 GitHub Release 获取桌面端安装包，并按系统自动识别平台
 - **桌面端** — Electron 壳，支持启动更新检查、更新提示，以及设置页手动检查更新
+- **相关工具** — 设置页「相关工具」页面收录浏览器端同类工具，图标自托管
 - **主题与多语言** — 亮色 / 暗色主题，简体中文 / English 界面
 
 ## 技术栈
 
-| 层级   | 技术                                             |
-| ------ | ------------------------------------------------ |
-| 前端   | Astro 7、Vue 3、TypeScript、Tailwind CSS v4      |
-| UI     | shadcn-vue、reka-ui、Lucide 图标                 |
-| 推理   | ONNX Runtime Web、MI-GAN / LaMa ONNX、Web Worker |
-| 国际化 | vue-i18n（中文 / 英文）                          |
-| 桌面端 | Electron                                         |
+| 层级   | 技术                                                            |
+| ------ | --------------------------------------------------------------- |
+| 前端   | Astro 7、Vue 3、TypeScript、Tailwind CSS v4                     |
+| UI     | shadcn-vue、reka-ui、Lucide 图标                                |
+| 推理   | ONNX Runtime Web、MI-GAN / LaMa / SAM / PP-OCR ONNX、Web Worker |
+| 国际化 | vue-i18n（中文 / 英文）                                         |
+| 桌面端 | Electron                                                        |
 
 ## 可用模型
 
-模型按系列（MI-GAN、LaMa）分组。每个模型配置 Hugging Face 主源与 ModelScope 镜像；下载前会探测各下载源可达性，并缓存在 IndexedDB 中以便离线使用。
+模型按分类（填充、区域检测、文本识别）与系列分组。每个模型配置主下载源与镜像；下载前会探测各下载源可达性，并缓存在 IndexedDB 中以便离线使用。
+
+### 图像修复
 
 | 模型                | 输入尺寸 | 大小      | 说明                        |
 | ------------------- | -------: | --------- | --------------------------- |
@@ -50,6 +56,25 @@ InpaintX 是一个基于 `onnxruntime-web` 与多种 ONNX 修复模型（MI-GAN�
 | LaMa 512 · INT8     |      512 | 约 59 MB  | 速度快，适合日常使用        |
 | LaMa 512 · FP16     |      512 | 约 102 MB | 精度更高，下载体积更大      |
 | LaMa Dynamic · FP16 |      512 | 约 98 MB  | 动态分辨率 LaMa，细节更完整 |
+
+### 区域检测
+
+| 模型                | 说明                     |
+| ------------------- | ------------------------ |
+| EdgeSAM 3×          | 默认，轻量               |
+| SlimSAM-77          | 轻量 SAM 变体            |
+| EfficientSAM-Ti / S | EfficientSAM 系列        |
+| MobileSAM           | 移动端友好型 SAM         |
+| RepViT-SAM          | 基于 RepViT 的 SAM       |
+| EfficientViT-SAM L0 | 基于 EfficientViT 的 SAM |
+| SAM 2.1 Tiny        | 新一代 SAM               |
+
+### 文本识别
+
+| 模型            | 说明                     |
+| --------------- | ------------------------ |
+| PP-OCRv4 Mobile | 默认，检测 + 识别 + 词典 |
+| PP-OCRv5 Mobile | 新一代 OCR，下载体积更大 |
 
 ## 快速开始
 
@@ -83,12 +108,12 @@ npm run dev
 inpaintx/
 ├── src/
 │   ├── components/        # Vue 岛屿：编辑器 / 设置 / 下载 / 更新提示 / UI
-│   ├── config/            # 模型注册表数据（系列、下载源、体积）
-│   ├── lib/               # 推理、蒙版、并发、主题、i18n、模型缓存等逻辑
+│   ├── config/            # 模型注册表（填充 / 区域检测 / OCR 分类、下载源、体积）
+│   ├── lib/               # 推理、流水线、蒙版、OCR、SAM、并发、主题、i18n、模型缓存等逻辑
 │   ├── locales/           # 中英文文案
 │   ├── pages/             # Astro 路由：/、/settings、/download
 │   ├── styles/            # Tailwind v4 主题变量
-│   └── workers/           # ONNX 推理 Web Worker
+│   └── workers/           # ONNX 推理 Web Worker（填充 / SAM / OCR）
 ├── electron/              # Electron 主进程壳
 ├── scripts/               # ORT 资源复制与发布说明脚本
 └── public/                # favicon、首页装饰素材、本地生成的 ort/ 与 models/

@@ -1621,7 +1621,13 @@ async function exportItemBlob(item: BatchItem): Promise<Blob | null> {
   canvas.height = bitmap.height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error(t('errCreateExportCanvas'));
-  ctx.drawImage(bitmap, 0, 0);
+  // A canvas created from an ImageBitmap inherits that bitmap's color space;
+  // re-create the bitmap with colorSpaceConversion 'default' so the canvas
+  // encodes the export in its own (sRGB) space, matching what the editor
+  // displayed, instead of a profile that was never attached to the file.
+  const view = await createImageBitmap(bitmap, { colorSpaceConversion: 'default' });
+  ctx.drawImage(view, 0, 0);
+  view.close();
   return canvasToBlob(canvas, outputFormat.value as OutputFormat, quality.value / 100);
 }
 

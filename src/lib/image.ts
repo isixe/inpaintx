@@ -1,3 +1,4 @@
+import { detectWorkingColorSpace } from './colorspace';
 import { t } from './i18n';
 import type { ImageSource, OutputFormat } from './types';
 
@@ -13,6 +14,7 @@ export async function loadImageFile(file: File): Promise<ImageSource> {
     height: bitmap.height,
     name: baseName,
     fileSize: file.size,
+    colorSpace: await detectWorkingColorSpace(bitmap, file),
   };
 }
 

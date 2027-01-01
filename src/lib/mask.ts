@@ -1,3 +1,4 @@
+import type { WorkingColorSpace } from './colorspace';
 import type { ModelInputKind, ModelTensors } from './config';
 import type { Rect } from './types';
 
@@ -189,11 +190,12 @@ export function composeResult(
   imageWidth: number,
   imageHeight: number,
   featherPx: number,
+  colorSpace: WorkingColorSpace = 'srgb',
 ): HTMLCanvasElement {
   const patch = document.createElement('canvas');
   patch.width = roi.w;
   patch.height = roi.h;
-  const patchCtx = patch.getContext('2d');
+  const patchCtx = patch.getContext('2d', { colorSpace: 'srgb' });
   if (patchCtx) {
     patchCtx.imageSmoothingEnabled = true;
     patchCtx.imageSmoothingQuality = 'high';
@@ -207,7 +209,7 @@ export function composeResult(
   const result = document.createElement('canvas');
   result.width = imageWidth;
   result.height = imageHeight;
-  const ctx = result.getContext('2d');
+  const ctx = result.getContext('2d', { colorSpace });
   if (ctx) {
     ctx.drawImage(original, 0, 0, imageWidth, imageHeight);
     ctx.drawImage(patch, roi.x, roi.y);

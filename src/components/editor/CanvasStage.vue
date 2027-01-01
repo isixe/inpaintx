@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useEventListener, useResizeObserver } from '@vueuse/core';
 import Slider from '@/components/ui/Slider.vue';
+import { preferredDisplayColorSpace } from '@/lib/colorspace';
 import { t } from '@/lib/i18n';
 import { hasMaskContent } from '@/lib/mask';
 import type { EditMode, TextBox, ToolMode } from '@/lib/types';
@@ -163,7 +164,7 @@ function render() {
     canvas.width = pixelW;
     canvas.height = pixelH;
   }
-  if (!ctx) ctx = canvas.getContext('2d');
+  if (!ctx) ctx = canvas.getContext('2d', { colorSpace: preferredDisplayColorSpace() });
   if (!ctx) return;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1080,7 +1081,7 @@ useEventListener(containerRef, 'wheel', onWheel, { passive: false });
 useEventListener(window, 'keydown', onKeyDown);
 
 onMounted(() => {
-  ctx = canvasRef.value?.getContext('2d') ?? null;
+  ctx = canvasRef.value?.getContext('2d', { colorSpace: preferredDisplayColorSpace() }) ?? null;
   if (props.image) setupMask(props.image);
   scheduleRender();
 });

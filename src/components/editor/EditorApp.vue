@@ -38,6 +38,7 @@ import {
   type ModelDescriptor,
 } from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
+import type { WorkingColorSpace } from '@/lib/colorspace';
 import { batchConcurrency, clampBatchConcurrency, initBatchConcurrency } from '@/lib/concurrency';
 import { editMode, setEditMode } from '@/lib/edit-mode';
 import { errorMessage } from '@/lib/error-log';
@@ -1440,6 +1441,7 @@ async function inpaintWithPool(options: {
   maskCanvas: HTMLCanvasElement;
   model: ModelDescriptor;
   featherPx?: number;
+  colorSpace: WorkingColorSpace;
   onStage?: (stage: 'prepare' | 'inference') => void;
 }) {
   const worker = await acquireWorker();
@@ -1462,6 +1464,7 @@ async function executeInpaint(item: BatchItem, maskBlob: Blob): Promise<ItemRunR
       maskCanvas,
       model: selectedModel.value,
       featherPx: featherPx.value > 0 ? featherPx.value : undefined,
+      colorSpace: item.source.colorSpace,
       onStage: (next) => {
         item.stage = next;
       },
@@ -1619,7 +1622,7 @@ async function exportItemBlob(item: BatchItem): Promise<Blob | null> {
   const canvas = document.createElement('canvas');
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { colorSpace: item.source.colorSpace });
   if (!ctx) throw new Error(t('errCreateExportCanvas'));
   ctx.drawImage(bitmap, 0, 0);
   return canvasToBlob(canvas, outputFormat.value as OutputFormat, quality.value / 100);

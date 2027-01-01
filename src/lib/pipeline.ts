@@ -1,3 +1,4 @@
+import type { WorkingColorSpace } from './colorspace';
 import { MODEL_INPUT_SIZE, type ModelDescriptor } from './config';
 import { t } from './i18n';
 import type { Inpainter } from './inpainter';
@@ -29,6 +30,8 @@ export interface InpaintOptions {
   inpainter: Inpainter;
   model: ModelDescriptor;
   featherPx?: number;
+  /** Working color space for the composed result; model tensors stay sRGB. */
+  colorSpace?: WorkingColorSpace;
   onStage?: (stage: 'prepare' | 'inference') => void;
 }
 
@@ -48,7 +51,7 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   const roiCanvas = document.createElement('canvas');
   roiCanvas.width = size;
   roiCanvas.height = size;
-  const roiCtx = roiCanvas.getContext('2d', { willReadFrequently: true });
+  const roiCtx = roiCanvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true });
   if (!roiCtx) throw new Error(t('errCanvasContext'));
 
   roiCtx.imageSmoothingEnabled = true;
@@ -58,7 +61,10 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   const mask512 = document.createElement('canvas');
   mask512.width = size;
   mask512.height = size;
-  const maskCtx = mask512.getContext('2d', { willReadFrequently: true });
+  const maskCtx = mask512.getContext('2d', {
+    colorSpace: 'srgb',
+    willReadFrequently: true,
+  });
   if (!maskCtx) throw new Error(t('errCanvasContext'));
   maskCtx.imageSmoothingEnabled = true;
   maskCtx.drawImage(normalizedMask, roi.x, roi.y, roi.w, roi.h, 0, 0, size, size);
@@ -84,13 +90,22 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   const patch512 = document.createElement('canvas');
   patch512.width = size;
   patch512.height = size;
-  const patchCtx = patch512.getContext('2d');
+  const patchCtx = patch512.getContext('2d', { colorSpace: 'srgb' });
   if (!patchCtx) throw new Error(t('errCanvasContext'));
   patchCtx.putImageData(new ImageData(data, size, size), 0, 0);
 
   const feather = options.featherPx ?? Math.max(2, Math.round((roi.w / size) * 3));
   const solidMaskCanvas = createSolidMaskCanvas(solidMask, size);
-  const canvas = composeResult(bitmap, patch512, solidMaskCanvas, roi, bitmap.width, bitmap.height, feather);
+  const canvas = composeResult(
+    bitmap,
+    patch512,
+    solidMaskCanvas,
+    roi,
+    bitmap.width,
+    bitmap.height,
+    feather,
+    options.colorSpace ?? 'srgb',
+  );
 
   return { canvas, roi, inferenceMs: ms, original: bitmap };
 }

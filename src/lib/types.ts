@@ -1,3 +1,5 @@
+import type { WorkingColorSpace } from './colorspace';
+
 export type ToolMode = 'brush' | 'rect' | 'erase' | 'pan';
 
 /**
@@ -35,6 +37,8 @@ export interface ImageSource {
   height: number;
   name: string;
   fileSize: number;
+  /** Working color space used for result composition and export. */
+  colorSpace: WorkingColorSpace;
 }
 
 export interface Rect {

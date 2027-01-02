@@ -11,6 +11,7 @@ import { ORT_ASSET_BASE, OCR_MODELS, type OcrModelDescriptor } from './config';
 import { loadModelBuffer } from './model';
 import { detectThreads } from './inpainter';
 import { gpuAcceleration } from './acceleration';
+import { ensureOrtServiceWorker } from './ort-sw';
 
 /** One detected text region at the original image resolution. */
 export interface OcrBox {
@@ -320,6 +321,7 @@ export class OcrDetector {
 
       // Buffers are copied so a retry after a failure can reuse the cached
       // copies held by loadModelBuffer's caller.
+      await ensureOrtServiceWorker();
       worker.postMessage({
         type: 'init',
         det: detResult.buffer.slice(0),

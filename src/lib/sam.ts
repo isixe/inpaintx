@@ -11,6 +11,7 @@ import { ORT_ASSET_BASE, REGION_MODELS, type RegionModelDescriptor } from './con
 import { loadModelBuffer } from './model';
 import { detectThreads } from './inpainter';
 import { gpuAcceleration } from './acceleration';
+import { ensureOrtServiceWorker } from './ort-sw';
 
 export interface SamPoint {
   x: number;
@@ -277,6 +278,7 @@ export class SamDetector {
 
       // Buffers are copied so a retry after a failure can reuse the cached
       // copies held by loadModelBuffer's caller.
+      await ensureOrtServiceWorker();
       worker.postMessage({
         type: 'init',
         kind: this.region.kind,

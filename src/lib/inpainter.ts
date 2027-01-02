@@ -1,5 +1,6 @@
 import { ORT_ASSET_BASE, type ModelTensors } from './config';
 import { getLocale, t } from './i18n';
+import { ensureOrtServiceWorker } from './ort-sw';
 
 export type InferenceProvider = 'webgpu' | 'wasm';
 
@@ -146,6 +147,23 @@ export class Inpainter {
       this.failAll(error);
     };
 
+    void this.startWorker(worker, model, threads, options).catch((error: unknown) => {
+      this.initWaiter?.reject(error instanceof Error ? error : new Error(String(error)));
+      this.initWaiter = null;
+    });
+
+    return readyPromise;
+  }
+
+  private async startWorker(
+    worker: Worker,
+    model: ArrayBuffer,
+    threads: number,
+    options: { gpu?: boolean },
+  ): Promise<void> {
+    // Wait so the service worker intercepts the ORT WASM fetches on hosts that
+    // need it; resolves immediately where it is not used.
+    await ensureOrtServiceWorker();
     worker.postMessage(
       {
         type: 'init',
@@ -157,8 +175,6 @@ export class Inpainter {
       },
       [model],
     );
-
-    return readyPromise;
   }
 
   run(tensors: ModelTensors, size: number): Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }> {
